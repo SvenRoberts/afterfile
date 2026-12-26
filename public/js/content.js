@@ -1,0 +1,496 @@
+// Persoonlijke code, versleutelde onderdelen, contacten, overzicht en het overzetten van oude gegevens.
+import * as cr from './crypto.js';
+import { checkFields } from './guard.js';
+import { app, callFunction, emptyData, esc, flashToast, formatDate, iconSvg, pageHeader, state, supabase, toIsoDate, toNlDate, ui } from './core.js';
+
+const ACCOUNT_TYPES = ['E-mail', 'Bank', 'Verzekering', 'Pensioen', 'Beleggen', 'Crypto', 'Sociale media', 'Cloudopslag', 'Abonnement', 'Website of domein', 'Wachtwoordmanager', 'Telefoon of computer', 'Overig'];
+const WISH_TYPES = ['Uitvaart', 'Huisdieren', 'Persoonlijke spullen', 'Donatie', 'Sociale media', 'Overig'];
+const ACTIONS = ['Nog niet besloten', 'Opzeggen of sluiten', 'Overdragen', 'Bewaren', 'Herdenkingsstatus aanvragen'];
+
+// Eén beschrijving per soort: de lijst, het formulier en het overzicht worden hieruit opgebouwd.
+export const KINDS = {
+  account: { view: 'accounts', plural: 'Accounts', one: 'account', icon: 'globe', title: 'Je digitale accounts.', sub: 'Leg vast wat je hebt en wat ermee moet gebeuren. Zonder wachtwoorden.',
+    tip: 'Geen wachtwoorden, pincodes of herstelzinnen. Schrijf liever op waar iemand toegang vindt, bijvoorbeeld "staat in 1Password, noodkit ligt bij de notaris".',
+    empty: 'Begin met je belangrijkste account: je e-mail.', head: (d) => d.name, badge: (d) => d.type,
+    fields: [
+      { key: 'name', label: 'Naam', placeholder: 'bijv. Gmail privé', required: true, max: 120 },
+      { key: 'type', label: 'Soort', options: ACCOUNT_TYPES },
+      { key: 'username', label: 'Gebruikersnaam of e-mailadres', placeholder: 'bijv. naam@voorbeeld.nl', max: 200 },
+      { key: 'where', label: 'Website of aanbieder', placeholder: 'bijv. gmail.com', max: 200 },
+      { key: 'action', label: 'Wat moet ermee gebeuren?', options: ACTIONS },
+      { key: 'notes', label: 'Toelichting', placeholder: 'bijv. Hier staan alle familiefoto\'s.', long: true, max: 4000 },
+    ] },
+  wish: { view: 'wensen', plural: 'Wensen', one: 'wens', icon: 'check', title: 'Je persoonlijke wensen.', sub: 'Wat vind jij belangrijk?',
+    tip: 'Dit is geen testament. Wie wat erft, leg je vast bij de notaris.', empty: 'Denk aan je uitvaart, je huisdieren of een goed doel.', head: (d) => d.title, badge: (d) => d.type,
+    fields: [
+      { key: 'title', label: 'Onderwerp', placeholder: 'bijv. Muziek bij mijn afscheid', required: true, max: 120 },
+      { key: 'type', label: 'Soort', options: WISH_TYPES },
+      { key: 'text', label: 'Je wens', long: true, required: true, max: 20000 },
+    ] },
+  instruction: { view: 'instructies', plural: 'Instructies', one: 'instructie', icon: 'file-text', title: 'Instructies voor nabestaanden.', sub: 'Wat moeten zij regelen, en in welke volgorde?',
+    tip: 'Schrijf alsof de lezer niets weet: wie bellen, waar ligt iets, wat heeft haast.', empty: 'Begin met wat er in de eerste week moet gebeuren.', head: (d) => d.title, badge: (d) => d.when,
+    fields: [
+      { key: 'title', label: 'Wat moet er gebeuren?', placeholder: 'bijv. Bel de uitvaartverzekeraar', required: true, max: 120 },
+      { key: 'when', label: 'Wanneer?', options: ['Eerste week', 'Eerste maand', 'Later'] },
+      { key: 'text', label: 'Uitleg', long: true, required: true, max: 20000 },
+    ] },
+  letter: { view: 'brieven', plural: 'Brieven', one: 'brief', icon: 'mail', title: 'Persoonlijke brieven.', sub: 'Woorden voor later.',
+    tip: 'Let op: iedereen met jouw persoonlijke code kan alle brieven lezen, niet alleen de persoon aan wie een brief gericht is.', empty: 'Schrijf je eerste brief. Je kunt hem altijd aanpassen.', head: (d) => `Aan ${d.to}`, badge: (d) => d.title,
+    fields: [
+      { key: 'to', label: 'Aan', placeholder: 'bijv. Anna', required: true, max: 120 },
+      { key: 'title', label: 'Onderwerp', placeholder: 'bijv. Voor je trouwdag', max: 120 },
+      { key: 'text', label: 'Je brief', long: true, tall: true, required: true, max: 60000 },
+    ] },
+};
+export const kindOfView = (view) => Object.keys(KINDS).find((k) => KINDS[k].view === view);
+const ofKind = (kind, items = state.items) => items.filter((i) => i.kind === kind);
+const uid = () => state.account.id;
+
+// ---------- laden en ontgrendelen ----------
+export async function loadContent() {
+  const id = uid();
+  const [ring, items, contacts, open, assets, oldContacts] = await Promise.all([
+    supabase.from('keyrings').select('version, wrapped_key').maybeSingle(),
+    supabase.from('items').select('id, kind, key_version, ciphertext, updated_at').order('created_at'),
+    supabase.from('trusted_contacts').select('id, name, email, relationship, invited_at').order('created_at'),
+    supabase.rpc('my_open_report'),
+    supabase.from('assets').select('*').eq('account_id', id), // oude tabellen; na stap 3 bestaan ze niet meer
+    supabase.from('contacts').select('name, email, relationship').eq('account_id', id),
+  ]);
+  const failed = [ring, items, contacts, open].find((r) => r.error);
+  if (failed) throw failed.error;
+  if (!state.account || state.account.id !== id) return; // intussen uitgelogd
+  state.keyring = ring.data; state.rows = items.data; state.contacts = contacts.data; state.openReport = open.data?.[0] ?? null;
+  const instructions = state.account.oldInstructions;
+  state.legacy = (assets.data?.length || instructions || (oldContacts.data?.length && !contacts.data.length))
+    ? { assets: assets.data ?? [], contacts: oldContacts.data ?? [], instructions } : null;
+  if (state.keyring && !state.key) {
+    const saved = await cr.recallKey(id);
+    if (saved?.version === state.keyring.version) state.key = saved.key;
+  }
+  await decryptAll();
+}
+async function decryptAll() {
+  if (!state.key) { state.items = []; return; }
+  state.items = await Promise.all(state.rows.map(async (r) => {
+    try { return { ...r, data: await cr.decryptItem(state.key, uid(), r) }; } catch { return { ...r, data: null }; }
+  }));
+}
+export function lock() { state.key = null; state.items = []; ui.edit = null; ui.open = {}; cr.forgetKeys(); }
+
+let idle;
+export function touchIdle() { // na 30 minuten zonder activiteit vergrendelen, tenzij het apparaat is onthouden
+  clearTimeout(idle);
+  if (!state.key || ui.remembered || ui.edit) return;
+  idle = setTimeout(() => { lock(); flashToast('Vergrendeld na 30 minuten zonder activiteit.'); app.render(); }, 30 * 60 * 1000);
+}
+
+// ---------- persoonlijke code ----------
+const tail = (code) => code.replace(/-/g, '').slice(-8);
+function renderCodeSetup() {
+  const c = ui.code;
+  if (!c) return `
+    ${pageHeader({ kicker: 'Eerste stap', title: 'Maak je persoonlijke code.' })}
+    <div class="af-card af-narrow">
+      <p>Alles wat je vastlegt, gaat op slot met één code. Alleen wie de code heeft, kan het lezen. Jij nu, je naasten later.</p>
+      <ul class="af-list">
+        <li>Je krijgt een kaart met de code, om te printen of over te schrijven.</li>
+        <li>Je hebt hem nodig als je op een nieuw apparaat inlogt.</li>
+        <li><strong>AfterFile bewaart de code niet.</strong> Ben je hem kwijt, dan kunnen we je teksten niet terughalen.</li>
+      </ul>
+      <button class="btn btn-primary" data-act="code-new">Maak mijn code</button>
+    </div>`;
+  return `
+    ${pageHeader({ kicker: c.mode === 'rotate' ? 'Nieuwe code' : 'Persoonlijke code', title: 'Bewaar deze code goed.' })}
+    <div class="af-card af-narrow">
+      <div class="af-codecard" id="codecard">
+        <div class="af-codecard-top">AfterFile codekaart</div>
+        <div class="af-code" id="the-code">${esc(c.code)}</div>
+        <p>Van: ${esc(state.personalInfo.fullName || state.account.name)}<br>Gemaakt op: ${esc(formatDate(new Date()))}</p>
+        <p class="af-codecard-help">Voor naasten: ga naar afterfile.nl, kies "Voor naasten" en meld het overlijden. Na controle ontvang je een link. Met deze code open je de gegevens. AfterFile vraagt nooit om deze code.</p>
+      </div>
+      <div class="af-row"><button class="btn btn-secondary btn-sm" data-act="code-print">Kaart printen</button><button class="btn btn-secondary btn-sm" data-act="code-copy">Kopiëren</button></div>
+      <p class="af-note">Bewaar de kaart op minstens twee plekken, bijvoorbeeld thuis bij je papieren en bij je testament. Vertel je vertrouwde contact waar hij ligt. Mail hem niet.</p>
+      <form data-form="code-confirm" novalidate>
+        <div class="field"><label for="cc">Ter controle: typ de laatste 8 tekens van je code</label>
+          <input id="cc" name="cc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"></div>
+        ${rememberBox()}
+        ${errorHtml()}
+        <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : 'Ik heb de code bewaard'}</button>
+        <button type="button" class="btn btn-ghost" data-act="code-cancel">Annuleren</button></div>
+      </form>
+    </div>`;
+}
+const rememberBox = () => `<label class="af-check"><input type="checkbox" name="remember"> <span>Onthoud op dit apparaat tot ik uitlog. Doe dit alleen op je eigen apparaat.</span></label>`;
+const errorHtml = () => (ui.error ? `<p class="field-error" role="alert">${esc(ui.error)}</p>` : '');
+
+function renderUnlock() {
+  return `
+    ${pageHeader({ kicker: 'Vergrendeld', title: 'Vul je persoonlijke code in.' })}
+    <div class="af-card af-narrow">
+      <form data-form="unlock" novalidate>
+        <div class="field"><label for="uc">Persoonlijke code</label>
+          <input id="uc" name="code" class="af-code-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autofocus>
+          <div class="field-hint">Hoofdletters en streepjes maken niet uit. De code verlaat je apparaat niet.</div></div>
+        ${rememberBox()}
+        ${errorHtml()}
+        <button class="btn btn-primary">Openen</button>
+      </form>
+      <p class="af-note"><a href="#" data-nav="code">Code kwijt?</a></p>
+    </div>`;
+}
+// Geeft de pagina terug die eerst nodig is, of null als alles open staat.
+export function gate() { return !state.keyring || ui.code ? renderCodeSetup() : !state.key ? renderUnlock() : null; }
+
+export function renderCodePage() {
+  if (ui.code) return renderCodeSetup();
+  if (!state.keyring) return renderCodeSetup();
+  return `
+    ${pageHeader({ kicker: 'Persoonlijke code', title: 'Jouw code.', sub: state.key ? 'Je gegevens staan open op dit apparaat.' : 'Je gegevens zijn vergrendeld.' })}
+    ${state.key ? `<div class="af-card af-narrow"><h3>Nieuwe code maken</h3>
+      <p>Kaart kwijt, of mag iemand er niet meer bij? Maak een nieuwe code. Alles wordt opnieuw versleuteld en de oude code werkt niet meer.</p>
+      ${errorHtml()}
+      <div class="af-row"><button class="btn btn-primary btn-sm" data-act="code-rotate">Nieuwe code maken</button><button class="btn btn-secondary btn-sm" data-act="lock">Nu vergrendelen</button></div></div>`
+    : `<div class="af-card af-narrow"><h3>Heb je de code nog ergens?</h3>
+      <p>Kijk eerst of je op een ander apparaat nog bent ingelogd met geopende gegevens. Daar kun je een nieuwe code maken.</p>
+      <a href="#" class="btn btn-secondary btn-sm" data-nav="accounts">Code invullen</a></div>`}
+    <div class="af-card af-narrow af-danger"><h3>Opnieuw beginnen</h3>
+      <p>Is de code echt kwijt? Dan kun je alleen alles wissen en opnieuw beginnen. ${state.rows.length ? `Er worden ${state.rows.length} onderdelen definitief verwijderd.` : ''} Je contacten blijven staan.</p>
+      <form data-form="reset" novalidate><div class="field"><label for="rs">Typ WISSEN om te bevestigen</label><input id="rs" name="word" autocomplete="off"></div>
+      <button class="btn btn-danger-ghost btn-sm">Alles definitief wissen</button></form></div>`;
+}
+
+async function finishCode(form) {
+  const c = ui.code;
+  if (form.cc.value.toUpperCase().replace(/[\s-]/g, '') !== tail(c.code)) { ui.error = 'Dat klopt niet. Kijk op je kaart en typ de laatste 8 tekens.'; return app.render(); }
+  const remember = form.remember.checked;
+  ui.busy = true; ui.error = null; app.render();
+  try {
+    let version = 1, key;
+    if (c.mode === 'rotate') {
+      // Haal eerst de laatste stand op, zodat er niets verloren gaat dat op een ander apparaat is toegevoegd.
+      const { data: rows, error } = await supabase.from('items').select('id, kind, key_version, ciphertext, updated_at').order('created_at');
+      if (error) throw error;
+      version = state.keyring.version + 1;
+      const next = await cr.createKeyring(c.code, uid(), version);
+      const items = await Promise.all(rows.map(async (r) => ({ id: r.id, ciphertext: await cr.encryptItem(next.key, uid(), { ...r, key_version: version }, await cr.decryptItem(state.key, uid(), r)) })));
+      const res = await supabase.rpc('rotate_keyring', { p_wrapped: next.wrapped, p_from: state.keyring.version, p_items: items });
+      if (res.error) throw res.error;
+      key = next.key;
+    } else {
+      const next = await cr.createKeyring(c.code, uid(), 1);
+      const res = await supabase.rpc('create_keyring', { p_wrapped: next.wrapped });
+      if (res.error) throw res.error;
+      key = next.key;
+    }
+    state.key = key; ui.code = null; ui.remembered = remember;
+    await cr.forgetKeys();
+    if (remember) await cr.rememberKey(uid(), version, key).catch(() => { ui.remembered = false; });
+    await loadContent();
+    flashToast('Je code is actief.');
+    if (state.view === 'code') state.view = 'dashboard';
+  } catch (e) { console.error(e); ui.error = 'Opslaan is niet gelukt. Er is niets gewijzigd. Probeer het opnieuw.'; }
+  ui.busy = false; app.render();
+}
+
+// ---------- onderdelen: lijst en formulier ----------
+const val = (d, f) => d?.[f.key] ?? '';
+function renderEditor(kind) {
+  const k = KINDS[kind], e = ui.edit;
+  const field = (f) => `
+    <div class="field ${e.bad === f.key ? 'invalid' : ''}"><label for="f-${f.key}">${f.label}${f.required || f.options ? '' : ' <span class="af-opt">(optioneel)</span>'}</label>
+    ${f.options ? `<select id="f-${f.key}" name="${f.key}">${f.options.map((o) => `<option ${val(e.data, f) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+      : f.long ? `<textarea id="f-${f.key}" name="${f.key}" rows="${f.tall ? 16 : 6}" maxlength="${f.max}" placeholder="${esc(f.placeholder || '')}">${esc(val(e.data, f))}</textarea>`
+      : `<input id="f-${f.key}" name="${f.key}" maxlength="${f.max}" placeholder="${esc(f.placeholder || '')}" value="${esc(val(e.data, f))}" autocomplete="off">`}</div>`;
+  return `
+    <div class="af-card">
+      <h3>${e.id ? 'Aanpassen' : `Nieuwe ${k.one}`.replace('Nieuwe account', 'Nieuw account')}</h3>
+      <form data-form="item" data-kind="${kind}" novalidate>
+        ${k.fields.map(field).join('')}
+        ${errorHtml()}
+        <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : 'Versleuteld opslaan'}</button>
+        <button type="button" class="btn btn-ghost" data-act="item-cancel">Annuleren</button></div>
+      </form>
+    </div>`;
+}
+function details(kind, d) {
+  return KINDS[kind].fields.filter((f) => d[f.key] && KINDS[kind].head(d) !== d[f.key]).map((f) => `<div class="af-detail"><dt>${f.label}</dt><dd>${esc(d[f.key])}</dd></div>`).join('');
+}
+export function renderKind(kind) {
+  const g = gate(); if (g) return g;
+  const k = KINDS[kind], items = ofKind(kind);
+  const row = (i) => {
+    if (!i.data) return `<div class="af-item"><div class="af-item-head"><strong>Dit onderdeel kan niet worden geopend</strong></div></div>`;
+    const open = ui.open[i.id];
+    return `<div class="af-item ${open ? 'open' : ''}">
+      <button type="button" class="af-item-head" data-act="toggle" data-id="${i.id}" aria-expanded="${!!open}"><strong>${esc(k.head(i.data))}</strong>
+        ${k.badge(i.data) ? `<span class="af-badge">${esc(k.badge(i.data))}</span>` : ''}${iconSvg(open ? 'chevron-down' : 'chevron-right', 16)}</button>
+      ${open ? `<div class="af-item-body"><dl>${details(kind, i.data)}</dl><div class="af-row">
+        <button class="btn btn-secondary btn-sm" data-act="item-edit" data-id="${i.id}">Aanpassen</button>
+        <button class="btn btn-danger-ghost btn-sm" data-act="item-delete" data-id="${i.id}">${ui.confirm === i.id ? 'Zeker weten? Klik nogmaals' : 'Verwijderen'}</button></div></div>` : ''}
+    </div>`;
+  };
+  return `
+    ${pageHeader({ kicker: k.plural, title: k.title, sub: k.sub })}
+    <div class="af-tip">${iconSvg('info', 16)}<span>${esc(k.tip)}</span></div>
+    ${ui.edit?.kind === kind ? renderEditor(kind) : `<p><button class="btn btn-primary" data-act="item-new" data-kind="${kind}">${kind === 'account' ? 'Account toevoegen' : `${k.one[0].toUpperCase()}${k.one.slice(1)} toevoegen`}</button></p>`}
+    ${items.length ? items.map(row).join('') : ui.edit ? '' : `<div class="empty-state">${esc(k.empty)}</div>`}`;
+}
+
+async function putItem(kind, data, id) {
+  const row = { id: id || crypto.randomUUID(), kind, key_version: state.keyring.version };
+  row.ciphertext = await cr.encryptItem(state.key, uid(), row, data);
+  if (row.ciphertext.length > 200000) throw new Error('TOO_LONG');
+  const q = id ? supabase.from('items').update({ ciphertext: row.ciphertext, key_version: row.key_version }).eq('id', id)
+    : supabase.from('items').insert({ ...row, account_id: uid() });
+  const { data: saved, error } = await q.select('id, kind, key_version, ciphertext, updated_at').single();
+  if (error) throw error;
+  state.rows = [...state.rows.filter((r) => r.id !== saved.id), saved];
+  const at = state.items.findIndex((i) => i.id === saved.id), item = { ...saved, data };
+  if (at >= 0) state.items[at] = item; else state.items.push(item);
+  return saved.id;
+}
+const readForm = (form, kind) => Object.fromEntries(KINDS[kind].fields.map((f) => [f.key, form[f.key].value.trim()]));
+
+async function saveItem(form) {
+  const kind = form.dataset.kind, data = readForm(form, kind), e = ui.edit;
+  e.data = data; e.bad = null; ui.error = null;
+  const missing = KINDS[kind].fields.find((f) => f.required && !data[f.key]);
+  if (missing) { e.bad = missing.key; ui.error = `Vul "${missing.label}" in.`; return app.render(); }
+  const secret = checkFields(data);
+  if (secret) { e.bad = secret.field; ui.error = `${secret.message} Dat slaan we bewust niet op. Haal het weg en schrijf op waar iemand het kan vinden. Klopt dit niet, formuleer het dan iets anders.`; return app.render(); }
+  ui.busy = true; app.render();
+  try { const id = await putItem(kind, data, e.id); ui.edit = null; ui.open = { [id]: true }; flashToast('Versleuteld opgeslagen.'); }
+  catch (err) {
+    if (/STALE_KEY/.test(err.message)) { ui.error = 'Je code is op een ander apparaat vernieuwd. Kopieer je tekst, vergrendel en open opnieuw met de nieuwe code.'; }
+    else ui.error = err.message === 'TOO_LONG' ? 'Deze tekst is te lang. Verdeel hem over meerdere onderdelen.' : 'Opslaan is niet gelukt. Je tekst staat hier nog. Probeer het opnieuw.';
+  }
+  ui.busy = false; app.render();
+}
+
+// ---------- contacten ----------
+export function renderContacts() {
+  const list = state.contacts, f = ui.contactForm;
+  return `
+    ${pageHeader({ kicker: 'Contacten', title: 'Vertrouwde contacten.', sub: 'Zij kunnen na je overlijden een melding doen en de gegevens opvragen.' })}
+    <div class="af-tip">${iconSvg('key', 16)}<span>Een contact kan pas iets lezen met jouw persoonlijke code. Spreek af waar de codekaart ligt. Kies bij voorkeur minstens twee contacten.</span></div>
+    ${list.map((c) => `<div class="af-item"><div class="af-item-head"><strong>${esc(c.name)}</strong><span class="af-badge">${esc(c.relationship || 'Contact')}</span></div>
+      <div class="af-item-body"><p>${esc(c.email)}${c.invited_at ? '' : ' · nog geen e-mail ontvangen'}</p><div class="af-row">
+      ${c.invited_at ? '' : `<button class="btn btn-secondary btn-sm" data-act="contact-invite" data-id="${c.id}">E-mail sturen</button>`}
+      <button class="btn btn-danger-ghost btn-sm" data-act="contact-delete" data-id="${c.id}">${ui.confirm === c.id ? 'Zeker weten? Klik nogmaals' : 'Verwijderen'}</button></div></div></div>`).join('')}
+    ${ui.contactRemoved ? `<div class="af-tip af-warn">${iconSvg('info', 16)}<span>Kent deze persoon je code? Maak dan een <a href="#" data-nav="code">nieuwe code</a>.</span></div>` : ''}
+    ${list.length >= 5 ? '<p class="af-note">Je hebt het maximum van 5 contacten bereikt.</p>' : f || !list.length ? `
+    <div class="af-card"><h3>Contact toevoegen</h3><form data-form="contact" novalidate>
+      <div class="field"><label for="c-name">Naam</label><input id="c-name" name="name" maxlength="120" value="${esc(f?.name)}" autocomplete="off"></div>
+      <div class="field"><label for="c-email">E-mailadres</label><input id="c-email" name="email" type="email" maxlength="254" value="${esc(f?.email)}" autocomplete="off"></div>
+      <div class="field"><label for="c-rel">Relatie <span class="af-opt">(optioneel)</span></label><input id="c-rel" name="relationship" maxlength="80" placeholder="bijv. partner, kind, executeur" value="${esc(f?.relationship)}" autocomplete="off"></div>
+      ${errorHtml()}<p class="af-note">Dit contact krijgt een e-mail met uitleg. Daarin staat geen code.</p>
+      <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>Contact opslaan</button>${list.length ? '<button type="button" class="btn btn-ghost" data-act="contact-cancel">Annuleren</button>' : ''}</div></form></div>`
+    : '<p><button class="btn btn-primary" data-act="contact-new">Contact toevoegen</button></p>'}`;
+}
+async function invite(id) {
+  const r = await callFunction('invite-contact', { contact_id: id });
+  if (r.ok) { const c = state.contacts.find((x) => x.id === id); if (c) c.invited_at = new Date().toISOString(); }
+  return r.ok;
+}
+async function saveContact(form) {
+  const f = ui.contactForm = { name: form.name.value.trim(), email: form.email.value.trim().toLowerCase(), relationship: form.relationship.value.trim() };
+  ui.error = null;
+  if (!form.elements.name.value.trim()) ui.error = 'Vul een naam in.';
+  else if (!/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(f.email)) ui.error = 'Vul een geldig e-mailadres in.';
+  else if (f.email === state.account.email.toLowerCase()) ui.error = 'Dit is je eigen e-mailadres. Kies iemand anders.';
+  if (ui.error) return app.render();
+  ui.busy = true; app.render();
+  const { data, error } = await supabase.from('trusted_contacts').insert({ account_id: uid(), ...f }).select('id, name, email, relationship, invited_at').single();
+  ui.busy = false;
+  if (error) { ui.error = error.code === '23505' ? 'Dit e-mailadres staat er al bij.' : 'Opslaan is niet gelukt. Probeer het opnieuw.'; return app.render(); }
+  state.contacts.push(data); ui.contactForm = null; app.render();
+  flashToast(await invite(data.id) ? `${data.name} is toegevoegd en heeft een e-mail gekregen.` : `${data.name} is toegevoegd, maar de e-mail is niet verstuurd.`);
+  app.render();
+}
+
+// ---------- mijn gegevens ----------
+export const infoComplete = () => !!(state.personalInfo.fullName && state.personalInfo.birthDate);
+export function renderPersonalInfo() {
+  const p = state.personalInfo;
+  return `${pageHeader({ kicker: 'Mijn gegevens', title: 'Wie ben je?', sub: 'We gebruiken dit alleen om een akte van overlijden met jouw account te vergelijken.' })}
+    <div class="af-card af-narrow"><form data-form="info" novalidate>
+      <div class="field"><label for="pi-n">Volledige naam, zoals in je paspoort</label><input id="pi-n" name="fullName" maxlength="160" value="${esc(p.fullName)}" autocomplete="name"></div>
+      <div class="field"><label for="pi-b">Geboortedatum</label><input id="pi-b" name="birthDate" inputmode="numeric" placeholder="DD-MM-JJJJ" value="${esc(toNlDate(p.birthDate))}" autocomplete="bday"></div>
+      ${errorHtml()}<button class="btn btn-primary">Opslaan</button></form>
+      <p class="af-note">Deze twee gegevens kan AfterFile lezen. Een kopie van je paspoort vragen we niet.</p></div>`;
+}
+async function saveInfo(form) {
+  const fullName = form.fullName.value.trim(), iso = toIsoDate(form.birthDate.value.trim().replace(/[/.]/g, '-'));
+  const d = new Date(`${iso}T00:00:00Z`); ui.error = null;
+  state.personalInfo = { fullName, birthDate: iso };
+  if (!fullName) ui.error = 'Vul je volledige naam in.';
+  else if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || isNaN(d) || d.toISOString().slice(0, 10) !== iso || d > new Date() || d.getUTCFullYear() < 1900) ui.error = 'Vul een geldige geboortedatum in, bijvoorbeeld 09-04-1961.';
+  if (ui.error) return app.render();
+  const { error } = await supabase.from('profiles').update({ full_name: fullName, birth_date: iso }).eq('id', uid());
+  if (error) { ui.error = 'Opslaan is niet gelukt.'; return app.render(); }
+  flashToast('Opgeslagen.'); state.view = 'dashboard'; app.render();
+}
+
+// ---------- dashboard ----------
+export function renderDashboard() {
+  const r = state.openReport, n = (k) => state.rows.filter((i) => i.kind === k).length;
+  const steps = [
+    { done: infoComplete(), label: 'Vul je naam en geboortedatum in', nav: 'gegevens' },
+    { done: !!state.keyring, label: 'Maak je persoonlijke code', nav: 'code' },
+    { done: n('account') > 0, label: 'Voeg je eerste account toe', nav: 'accounts' },
+    { done: state.contacts.length > 0, label: 'Kies een vertrouwd contact', nav: 'contacten' },
+  ];
+  const left = steps.filter((s) => !s.done);
+  const card = (icon, title, count, nav) => `<a href="#" class="af-tile" data-nav="${nav}">${iconSvg(icon, 18)}<strong>${title}</strong><span>${count}</span></a>`;
+  const first = (state.personalInfo.fullName || state.account.name).split(' ')[0];
+  return `
+    ${r ? `<div class="af-alert" role="alert"><h3>Er loopt een overlijdensmelding voor jouw account</h3>
+      <p>${esc(r.reporter_name)} deed deze melding op ${esc(formatDate(new Date(r.created_at)))}. Zonder reactie kunnen je versleutelde gegevens vanaf ${esc(formatDate(new Date(r.earliest_release_at)))} worden gedeeld.</p>
+      <button class="btn btn-primary" data-act="report-cancel">Dit klopt niet, stop de melding</button></div>` : ''}
+    ${pageHeader({ kicker: 'Dashboard', title: `Welkom, ${esc(first)}.`, sub: left.length ? 'Nog een paar stappen en je basis staat.' : 'Je basis staat. Kijk elk jaar of alles nog klopt.' })}
+    ${renderMigration()}
+    ${left.length ? `<div class="af-card"><h3>Nog te doen</h3><ol class="af-steps">${steps.map((s) => `<li class="${s.done ? 'done' : ''}">${s.done ? `${iconSvg('check', 15)}<span>${s.label}</span>` : `<a href="#" data-nav="${s.nav}">${s.label}</a>`}</li>`).join('')}</ol></div>` : ''}
+    <div class="af-tiles">
+      ${Object.entries(KINDS).map(([key, k]) => card(k.icon, k.plural, n(key) ? `${n(key)} vastgelegd` : 'Nog leeg', k.view)).join('')}
+      ${card('users', 'Contacten', state.contacts.length ? `${state.contacts.length} van 5` : 'Nog leeg', 'contacten')}
+      ${card('key', 'Persoonlijke code', !state.keyring ? 'Nog niet gemaakt' : state.key ? 'Geopend op dit apparaat' : 'Vergrendeld', 'code')}
+    </div>`;
+}
+
+// ---------- overzicht (ook gebruikt door nabestaanden) ----------
+export function overviewHtml(items) {
+  const bad = items.filter((i) => !i.data).length;
+  const order = { 'Eerste week': 0, 'Eerste maand': 1, Later: 2 };
+  return ['instruction', 'wish', 'account', 'letter'].map((kind) => {
+    let list = ofKind(kind, items).filter((i) => i.data);
+    if (kind === 'instruction') list = [...list].sort((a, b) => (order[a.data.when] ?? 3) - (order[b.data.when] ?? 3));
+    return list.length ? `<section class="af-ov ${kind === 'letter' ? 'af-letters' : ''}"><h2>${KINDS[kind].plural}</h2>${list.map((i) => `<article><h3>${esc(KINDS[kind].head(i.data))}</h3><dl>${details(kind, i.data)}</dl></article>`).join('')}</section>` : '';
+  }).join('') + (bad ? `<p class="field-error">${bad} onderdeel/onderdelen konden niet worden geopend.</p>` : '');
+}
+export function renderOverview() {
+  const g = gate(); if (g) return g;
+  return `<div class="af-noprint">${pageHeader({ kicker: 'Overzicht', title: 'Alles op een rij.', sub: 'Een geprint overzicht is voor iedereen leesbaar. Bewaar het zorgvuldig.' })}
+    <p><button class="btn btn-primary" data-act="print">Printen of als PDF bewaren</button></p></div>
+    <div class="af-card"><p>Overzicht van <strong>${esc(state.personalInfo.fullName || state.account.name)}</strong>, ${esc(formatDate(new Date()))}</p>${overviewHtml(state.items) || '<p>Nog niets vastgelegd.</p>'}</div>`;
+}
+
+// ---------- oude gegevens overzetten ----------
+const isSecret = (key) => /password|pin/i.test(key);
+function convert(a) {
+  const x = a.extra || {}, rest = Object.entries(x).filter(([k]) => !isSecret(k) && !['loginEmail', 'url', 'provider', 'platform', 'bankName', 'registrar', 'app'].includes(k)).map(([, v]) => v);
+  const types = { email: 'E-mail', bank: 'Bank', crypto: 'Crypto', broker: 'Beleggen', pension: 'Pensioen', website: 'Website of domein', domain: 'Website of domein', cloud: 'Cloudopslag', 'password-manager': 'Wachtwoordmanager', phone: 'Telefoon of computer', laptop: 'Telefoon of computer' };
+  return { name: (a.name || a.type_label || 'Zonder naam').slice(0, 120), type: types[a.type_key] || 'Overig', username: (x.loginEmail || '').slice(0, 200), where: (x.url || x.provider || x.platform || x.bankName || x.registrar || x.app || '').slice(0, 200), action: ACTIONS[0],
+    notes: [a.description, a.location && `Locatie: ${a.location}`, ...rest, a.notes].filter(Boolean).join('\n').slice(0, 4000) };
+}
+function renderMigration() {
+  const l = state.legacy; if (!l) return '';
+  const secrets = l.assets.filter((a) => Object.entries(a.extra || {}).some(([k, v]) => isSecret(k) && v));
+  const stuck = ui.migrate?.stuck ?? [];
+  return `<div class="af-card af-attention"><h3>Zet je oude gegevens over</h3>
+    <p>Je hebt nog gegevens uit de vorige versie (${[l.assets.length && `${l.assets.length} bezitting(en)`, l.instructions && 'je instructies', l.contacts.length && !state.contacts.length && `${l.contacts.length} contact(en)`].filter(Boolean).join(', ')}). Die staan nog leesbaar opgeslagen. Na het overzetten zijn ze versleuteld en verwijderen we de oude versie.</p>
+    ${secrets.length ? `<p><strong>Wachtwoorden en codes gaan niet mee</strong> en worden verwijderd bij: ${secrets.map((a) => esc(a.name)).join(', ')}. Zet ze eerst in een wachtwoordmanager: ${secrets.map((a) => `<button class="af-link" data-act="legacy-show" data-id="${a.id}">toon ${esc(a.name)}</button>`).join(' ')}</p>
+      ${ui.migrate?.show ? `<p class="af-code-input">${secrets.filter((a) => a.id === ui.migrate.show).flatMap((a) => Object.entries(a.extra).filter(([k]) => isSecret(k)).map(([, v]) => esc(v))).join('<br>')}</p>` : ''}
+      <label class="af-check"><input type="checkbox" id="mig-ok"> <span>Ik heb deze wachtwoorden ergens anders bewaard of niet meer nodig.</span></label>` : ''}
+    ${stuck.length ? `<p class="field-error">Niet overgezet, omdat er een geheim in de tekst lijkt te staan: ${stuck.map((s) => esc(s.name)).join(', ')}.</p>${stuck.map((s) => s.id ? `<button class="btn btn-danger-ghost btn-sm" data-act="legacy-delete" data-id="${s.id}">${ui.confirm === s.id ? 'Zeker weten? Klik nogmaals' : `Verwijder ${esc(s.name)}`}</button>` : `<button class="btn btn-danger-ghost btn-sm" data-act="legacy-delete" data-id="instructions">${ui.confirm === 'instructions' ? 'Zeker weten? Klik nogmaals' : 'Verwijder oude instructies'}</button><pre class="af-old">${esc(l.instructions)}</pre>`).join('')}` : ''}
+    ${errorHtml()}
+    ${state.key ? `<button class="btn btn-primary" data-act="legacy-move" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : 'Nu overzetten'}</button>` : `<a href="#" class="btn btn-primary" data-nav="${state.keyring ? 'accounts' : 'code'}">${state.keyring ? 'Open eerst je gegevens' : 'Maak eerst je persoonlijke code'}</a>`}</div>`;
+}
+async function migrate() {
+  const l = state.legacy, box = document.getElementById('mig-ok');
+  if (box && !box.checked) { ui.error = 'Bevestig eerst dat je de wachtwoorden hebt bewaard of niet meer nodig hebt.'; return app.render(); }
+  ui.busy = true; ui.error = null; const stuck = []; app.render();
+  try {
+    for (const a of [...l.assets]) { // per stuk: eerst versleuteld opslaan, dan pas de oude versie verwijderen
+      const data = convert(a);
+      if (checkFields(data)) { stuck.push({ id: a.id, name: a.name }); continue; }
+      await putItem('account', data);
+      const { error } = await supabase.from('assets').delete().eq('id', a.id); if (error) throw error;
+      l.assets = l.assets.filter((x) => x.id !== a.id);
+    }
+    const clear = { street: '', postal_code: '', city: '', phone: '' };
+    if (l.instructions) {
+      const data = { title: 'Instructies uit de vorige versie', when: 'Eerste week', text: l.instructions };
+      if (checkFields(data)) stuck.push({ name: 'je oude instructies' });
+      else { await putItem('instruction', data); clear.instructions = ''; }
+    }
+    const up = await supabase.from('profiles').update(clear).eq('id', uid()); if (up.error) throw up.error;
+    if (clear.instructions === '') { l.instructions = ''; state.account.oldInstructions = ''; }
+    if (!state.contacts.length) {
+      const seen = new Set();
+      for (const c of l.contacts) {
+        const email = (c.email || '').trim().toLowerCase();
+        if (!email || seen.has(email) || seen.size >= 5) continue; seen.add(email);
+        const { data } = await supabase.from('trusted_contacts').insert({ account_id: uid(), name: (c.name || email).slice(0, 120), email, relationship: (c.relationship || '').slice(0, 80) }).select('id, name, email, relationship, invited_at').single();
+        if (data) state.contacts.push(data);
+      }
+    }
+    await supabase.from('contacts').delete().eq('account_id', uid());
+    l.contacts = [];
+    if (!l.assets.length && !l.instructions) { await supabase.from('vault_data').delete().eq('user_id', uid()); state.legacy = null; }
+    flashToast(stuck.length ? 'Deels overgezet. Kijk hieronder wat nog aandacht vraagt.' : 'Alles is versleuteld overgezet.');
+  } catch (e) { console.error(e); ui.error = 'Niet alles is overgezet. Wat al klaar is, is veilig bewaard. Probeer het opnieuw.'; }
+  ui.migrate = { stuck }; ui.busy = false; app.render();
+}
+
+// ---------- handelingen ----------
+const twice = (id, fn) => { if (ui.confirm === id) { ui.confirm = null; return fn(); } ui.confirm = id; app.render(); };
+const editSafe = () => !ui.edit?.dirty || window.confirm('Je hebt niet-opgeslagen tekst. Toch verdergaan?');
+export { editSafe };
+
+export const actions = {
+  'code-new': async () => { ui.error = null; ui.code = { mode: 'setup', code: await cr.generateCode() }; app.render(); },
+  'code-rotate': async () => { ui.error = null; if (state.items.some((i) => !i.data)) { ui.error = 'Een onderdeel kan niet worden geopend. Verwijder dat eerst, of neem contact op.'; return app.render(); } ui.code = { mode: 'rotate', code: await cr.generateCode() }; app.render(); },
+  'code-cancel': () => { ui.code = null; ui.error = null; app.render(); },
+  'code-copy': () => navigator.clipboard.writeText(ui.code.code).then(() => flashToast('Gekopieerd. Wis je klembord als je hem hebt opgeslagen.'), () => flashToast('Kopiëren lukt niet. Schrijf de code over.')),
+  'code-print': () => { document.body.classList.add('print-card'); window.print(); document.body.classList.remove('print-card'); },
+  lock: () => { lock(); ui.remembered = false; app.render(); },
+  print: () => window.print(),
+  toggle: (el) => { ui.open[el.dataset.id] = !ui.open[el.dataset.id]; ui.confirm = null; app.render(); },
+  'item-new': (el) => { ui.error = null; ui.edit = { kind: el.dataset.kind, id: null, data: {} }; app.render(); },
+  'item-edit': (el) => { if (!editSafe()) return; const i = state.items.find((x) => x.id === el.dataset.id); ui.error = null; ui.edit = { kind: i.kind, id: i.id, data: { ...i.data } }; app.render(); window.scrollTo(0, 0); },
+  'item-cancel': () => { if (!editSafe()) return; ui.edit = null; ui.error = null; app.render(); },
+  'item-delete': (el) => twice(el.dataset.id, async () => {
+    const { error } = await supabase.from('items').delete().eq('id', el.dataset.id);
+    if (error) return flashToast('Verwijderen is niet gelukt.');
+    state.rows = state.rows.filter((r) => r.id !== el.dataset.id); state.items = state.items.filter((r) => r.id !== el.dataset.id); app.render(); flashToast('Verwijderd.');
+  }),
+  'contact-new': () => { ui.contactForm = {}; ui.error = null; app.render(); },
+  'contact-cancel': () => { ui.contactForm = null; ui.error = null; app.render(); },
+  'contact-invite': async (el) => { el.disabled = true; flashToast(await invite(el.dataset.id) ? 'E-mail verstuurd.' : 'Versturen is niet gelukt.'); app.render(); },
+  'contact-delete': (el) => twice(el.dataset.id, async () => {
+    const { error } = await supabase.from('trusted_contacts').delete().eq('id', el.dataset.id);
+    if (error) return flashToast('Verwijderen is niet gelukt.');
+    state.contacts = state.contacts.filter((c) => c.id !== el.dataset.id); ui.contactRemoved = !!state.keyring; app.render();
+  }),
+  'report-cancel': async () => { const { data, error } = await supabase.rpc('cancel_my_report'); if (error || !data) return flashToast('Stoppen is niet gelukt. Mail direct naar info@afterfile.nl.', 10000); state.openReport = null; app.render(); flashToast('De melding is gestopt. Er wordt niets gedeeld.'); },
+  'legacy-move': migrate,
+  'legacy-show': (el) => { ui.migrate = { ...ui.migrate, show: ui.migrate?.show === el.dataset.id ? null : el.dataset.id }; app.render(); },
+  'legacy-delete': (el) => twice(el.dataset.id, async () => {
+    const id = el.dataset.id, l = state.legacy;
+    const { error } = id === 'instructions' ? await supabase.from('profiles').update({ instructions: '' }).eq('id', uid()) : await supabase.from('assets').delete().eq('id', id);
+    if (error) return flashToast('Verwijderen is niet gelukt.');
+    if (id === 'instructions') { l.instructions = ''; state.account.oldInstructions = ''; } else l.assets = l.assets.filter((a) => a.id !== id);
+    ui.migrate = { stuck: (ui.migrate?.stuck ?? []).filter((s) => (s.id || 'instructions') !== id) };
+    if (!l.assets.length && !l.instructions && !l.contacts.length) { await supabase.from('vault_data').delete().eq('user_id', uid()); state.legacy = null; }
+    app.render();
+  }),
+};
+export const forms = {
+  'code-confirm': finishCode, item: saveItem, contact: saveContact, info: saveInfo,
+  unlock: async (form) => {
+    const input = form.code.value, remember = form.remember.checked; ui.error = null;
+    try {
+      state.key = await cr.openKeyring(input, uid(), state.keyring); ui.remembered = remember;
+      if (remember) await cr.rememberKey(uid(), state.keyring.version, state.key).catch(() => { ui.remembered = false; });
+      await decryptAll();
+    } catch (e) { state.key = null; ui.error = e instanceof cr.CodeError ? e.message : 'Openen is niet gelukt. Vernieuw de pagina en probeer het opnieuw.'; }
+    app.render();
+  },
+  reset: async (form) => {
+    if (form.word.value.trim().toUpperCase() !== 'WISSEN') return flashToast('Typ het woord WISSEN om te bevestigen.');
+    const { error } = await supabase.rpc('reset_content');
+    if (error) return flashToast('Wissen is niet gelukt.');
+    lock(); Object.assign(state, { keyring: null, rows: [], items: emptyData().items }); flashToast('Alles is gewist.'); app.render();
+  },
+};
