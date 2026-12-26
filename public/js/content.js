@@ -1,6 +1,7 @@
 // Persoonlijke code, versleutelde onderdelen, contacten, overzicht en het overzetten van oude gegevens.
 import * as cr from './crypto.js';
 import { checkFields } from './guard.js';
+import { renderHouse } from './house.js';
 import { app, callFunction, emptyData, esc, flashToast, formatDate, iconSvg, pageHeader, state, supabase, toIsoDate, toNlDate, ui } from './core.js';
 
 const ACCOUNT_TYPES = ['E-mail', 'Bank', 'Verzekering', 'Pensioen', 'Beleggen', 'Crypto', 'Sociale media', 'Cloudopslag', 'Abonnement', 'Website of domein', 'Wachtwoordmanager', 'Telefoon of computer', 'Overig'];
@@ -43,6 +44,18 @@ export const KINDS = {
     ] },
 };
 export const kindOfView = (view) => Object.keys(KINDS).find((k) => KINDS[k].view === view);
+// Voorzetjes: één tik en het formulier staat klaar.
+const STARTERS = {
+  account: [['Mijn e-mail', { type: 'E-mail' }], ['Mijn bank', { type: 'Bank' }], ['Mijn telefoon', { type: 'Telefoon of computer' }], ['Foto\'s in de cloud', { type: 'Cloudopslag' }], ['Facebook of Instagram', { type: 'Sociale media' }], ['Mijn wachtwoordmanager', { type: 'Wachtwoordmanager' }]].map(([name, d]) => [name, { name, ...d }]),
+  wish: [['Mijn afscheid', { type: 'Uitvaart' }], ['Zorg voor mijn huisdier', { type: 'Huisdieren' }], ['Dit is voor jou', { type: 'Persoonlijke spullen' }], ['Een goed doel', { type: 'Donatie' }]].map(([title, d]) => [title, { title, ...d }]),
+  instruction: [['Deze mensen eerst bellen', { when: 'Eerste week' }], ['Hier liggen mijn papieren', { when: 'Eerste week' }], ['Vaste lasten en abonnementen', { when: 'Eerste maand' }], ['Wat er met het huis moet', { when: 'Later' }]].map(([title, d]) => [title, { title, ...d }]),
+  letter: ['Mijn partner', 'Mijn kinderen', 'Mijn ouders', 'Een goede vriend'].map((to) => [to, { to }]),
+};
+const startersHtml = (kind) => {
+  const key = kind === 'letter' ? 'to' : kind === 'account' ? 'name' : 'title', used = new Set(ofKind(kind).map((i) => i.data?.[key]));
+  const list = STARTERS[kind].map(([label], i) => [label, i]).filter(([label]) => !used.has(label));
+  return list.length ? `<div class="starters"><span>${kind === 'letter' ? 'Begin met een brief aan' : 'Begin met'}</span>${list.map(([label, i]) => `<button type="button" data-act="item-start" data-kind="${kind}" data-i="${i}">${esc(label)}</button>`).join('')}</div>` : '';
+};
 const ofKind = (kind, items = state.items) => items.filter((i) => i.kind === kind);
 const uid = () => state.account.id;
 
@@ -233,7 +246,7 @@ export function renderKind(kind) {
   return `
     ${pageHeader({ kicker: k.plural, title: k.title, sub: k.sub })}
     <div class="af-tip">${iconSvg('info', 16)}<span>${esc(k.tip)}</span></div>
-    ${ui.edit?.kind === kind ? renderEditor(kind) : `<p><button class="btn btn-primary" data-act="item-new" data-kind="${kind}">${kind === 'account' ? 'Account toevoegen' : `${k.one[0].toUpperCase()}${k.one.slice(1)} toevoegen`}</button></p>`}
+    ${ui.edit?.kind === kind ? renderEditor(kind) : `<p><button class="btn btn-primary" data-act="item-new" data-kind="${kind}">${kind === 'account' ? 'Account toevoegen' : `${k.one[0].toUpperCase()}${k.one.slice(1)} toevoegen`}</button></p>${startersHtml(kind)}`}
     ${items.length ? items.map(row).join('') : ui.edit ? '' : `<div class="empty-state">${esc(k.empty)}</div>`}`;
 }
 
@@ -260,7 +273,8 @@ async function saveItem(form) {
   const secret = checkFields(data);
   if (secret) { e.bad = secret.field; ui.error = `${secret.message} Dat slaan we bewust niet op. Haal het weg en schrijf op waar iemand het kan vinden. Klopt dit niet, formuleer het dan iets anders.`; return app.render(); }
   ui.busy = true; app.render();
-  try { const id = await putItem(kind, data, e.id); ui.edit = null; ui.open = { [id]: true }; flashToast('Versleuteld opgeslagen.'); }
+  const before = litCount();
+  try { const id = await putItem(kind, data, e.id); ui.edit = null; ui.open = { [id]: true }; const now = litCount(); flashToast(now > before ? `Versleuteld opgeslagen. Er brandt een lamp meer: ${now} van 7.` : 'Versleuteld opgeslagen.'); }
   catch (err) {
     if (/STALE_KEY/.test(err.message)) { ui.error = 'Je code is op een ander apparaat vernieuwd. Kopieer je tekst, vergrendel en open opnieuw met de nieuwe code.'; }
     else ui.error = err.message === 'TOO_LONG' ? 'Deze tekst is te lang. Verdeel hem over meerdere onderdelen.' : 'Opslaan is niet gelukt. Je tekst staat hier nog. Probeer het opnieuw.';
@@ -333,26 +347,41 @@ async function saveInfo(form) {
 }
 
 // ---------- dashboard ----------
+const count = (k) => state.rows.filter((i) => i.kind === k).length;
+const goals = () => [
+  { key: 'gegevens', nav: 'gegevens', done: infoComplete(), window: 'Wie ik ben', label: 'Vul je naam en geboortedatum in', why: 'Zo weten we zeker dat een akte bij jou hoort.', go: 'Invullen' },
+  { key: 'code', nav: 'code', done: !!state.keyring, window: 'Persoonlijke code', label: 'Maak je persoonlijke code', why: 'Dit is de sleutel van de voordeur. Daarna kun je alles veilig vastleggen.', go: 'Naar mijn code' },
+  { key: 'account', nav: 'accounts', done: count('account') > 0, window: 'Accounts', label: 'Voeg je eerste account toe', why: 'Begin met je e-mail. Daar komt vaak alles binnen.', go: 'Naar accounts' },
+  { key: 'contact', nav: 'contacten', done: state.contacts.length > 0, window: 'Contacten', label: 'Kies een vertrouwd contact', why: 'Zonder contact kan niemand straks bij je gegevens.', go: 'Naar contacten' },
+  { key: 'instruction', nav: 'instructies', extra: true, done: count('instruction') > 0, window: 'Instructies', label: 'Schrijf op wie ze als eerste moeten bellen', why: 'In de eerste week scheelt dit je naasten het meeste zoekwerk.', go: 'Naar instructies' },
+  { key: 'wish', nav: 'wensen', extra: true, done: count('wish') > 0, window: 'Wensen', label: 'Leg één wens vast', why: 'Een lied, een plek, een kledingstuk. Klein mag ook.', go: 'Naar wensen' },
+  { key: 'letter', nav: 'brieven', extra: true, done: count('letter') > 0, window: 'Brieven', label: 'Schrijf een brief aan iemand', why: 'Drie zinnen zijn genoeg. Je kunt hem altijd aanpassen.', go: 'Naar brieven' },
+];
+const litCount = () => goals().filter((g) => g.done).length;
 export function renderDashboard() {
-  const r = state.openReport, n = (k) => state.rows.filter((i) => i.kind === k).length;
-  const steps = [
-    { done: infoComplete(), label: 'Vul je naam en geboortedatum in', nav: 'gegevens' },
-    { done: !!state.keyring, label: 'Maak je persoonlijke code', nav: 'code' },
-    { done: n('account') > 0, label: 'Voeg je eerste account toe', nav: 'accounts' },
-    { done: state.contacts.length > 0, label: 'Kies een vertrouwd contact', nav: 'contacten' },
-  ];
-  const left = steps.filter((s) => !s.done);
-  const card = (icon, title, count, nav) => `<a href="#" class="af-tile" data-nav="${nav}">${iconSvg(icon, 18)}<strong>${title}</strong><span>${count}</span></a>`;
+  const r = state.openReport, all = goals(), door = all.find((g) => g.key === 'code'), rooms = all.filter((g) => g !== door);
+  const lit = all.filter((g) => g.done).length, next = all.find((g) => !g.done), basis = all.every((g) => g.done || g.extra);
+  const part = (g) => ({ label: g.window, lit: g.done, tag: 'a', attrs: `href="#" data-nav="${g.nav}" aria-label="${g.window}: ${g.done ? 'geregeld' : 'nog donker'}"` });
+  const card = (icon, title, text, nav) => `<a href="#" class="af-tile" data-nav="${nav}">${iconSvg(icon, 20)}<strong>${title}</strong><span>${text}</span></a>`;
   const first = (state.personalInfo.fullName || state.account.name).split(' ')[0];
+  const last = state.rows.map((i) => i.updated_at).filter(Boolean).sort().at(-1);
   return `
     ${r ? `<div class="af-alert" role="alert"><h3>Er loopt een overlijdensmelding voor jouw account</h3>
       <p>${esc(r.reporter_name)} deed deze melding op ${esc(formatDate(new Date(r.created_at)))}. Zonder reactie kunnen je versleutelde gegevens vanaf ${esc(formatDate(new Date(r.earliest_release_at)))} worden gedeeld.</p>
       <button class="btn btn-primary" data-act="report-cancel">Dit klopt niet, stop de melding</button></div>` : ''}
-    ${pageHeader({ kicker: 'Dashboard', title: `Welkom, ${esc(first)}.`, sub: left.length ? 'Nog een paar stappen en je basis staat.' : 'Je basis staat. Kijk elk jaar of alles nog klopt.' })}
+    <section class="home">
+      <div class="home-text">
+        <h1>Welkom, ${esc(first)}.</h1>
+        <p class="home-sub">${!next ? 'Alle lampen branden. Je basis staat, en meer dan dat.' : basis ? 'Je basis staat. Wat je nu toevoegt, maakt het persoonlijk.' : lit ? `${lit} van de 7 lampen ${lit === 1 ? 'brandt' : 'branden'}. Zo weten je naasten straks de weg.` : 'Steek de eerste lamp aan. Zo weten je naasten straks de weg.'}</p>
+        ${next ? `<div class="next"><span class="next-kicker">Volgende stap</span><h2>${next.label}</h2><p>${next.why}</p><a href="#" class="btn btn-light" data-nav="${next.nav}">${next.go}</a></div>`
+      : `<div class="next"><span class="next-kicker">Eens per jaar</span><h2>Loop alles nog eens na</h2><p>${last ? `Je paste voor het laatst iets aan op ${esc(formatDate(new Date(last)))}.` : 'Kijk of alles nog klopt.'}</p><a href="#" class="btn btn-light" data-nav="overzicht">Bekijk mijn overzicht</a></div>`}
+      </div>
+      ${renderHouse(rooms.map(part), part(door))}
+    </section>
     ${renderMigration()}
-    ${left.length ? `<div class="af-card"><h3>Nog te doen</h3><ol class="af-steps">${steps.map((s) => `<li class="${s.done ? 'done' : ''}">${s.done ? `${iconSvg('check', 15)}<span>${s.label}</span>` : `<a href="#" data-nav="${s.nav}">${s.label}</a>`}</li>`).join('')}</ol></div>` : ''}
+    ${!basis ? `<div class="af-card"><h3>Nog te doen</h3><ol class="af-steps">${all.filter((g) => !g.extra).map((g) => `<li class="${g.done ? 'done' : ''}">${g.done ? `${iconSvg('check', 16)}<span>${g.label}</span>` : `<a href="#" data-nav="${g.nav}">${g.label}</a>`}</li>`).join('')}</ol></div>` : ''}
     <div class="af-tiles">
-      ${Object.entries(KINDS).map(([key, k]) => card(k.icon, k.plural, n(key) ? `${n(key)} vastgelegd` : 'Nog leeg', k.view)).join('')}
+      ${Object.entries(KINDS).map(([key, k]) => card(k.icon, k.plural, count(key) ? `${count(key)} vastgelegd` : 'Nog leeg', k.view)).join('')}
       ${card('users', 'Contacten', state.contacts.length ? `${state.contacts.length} van 5` : 'Nog leeg', 'contacten')}
       ${card('key', 'Persoonlijke code', !state.keyring ? 'Nog niet gemaakt' : state.key ? 'Geopend op dit apparaat' : 'Vergrendeld', 'code')}
     </div>`;
@@ -448,6 +477,8 @@ export const actions = {
   print: () => window.print(),
   toggle: (el) => { ui.open[el.dataset.id] = !ui.open[el.dataset.id]; ui.confirm = null; app.render(); },
   'item-new': (el) => { ui.error = null; ui.edit = { kind: el.dataset.kind, id: null, data: {} }; app.render(); },
+  'item-start': (el) => { const kind = el.dataset.kind; ui.error = null; ui.edit = { kind, id: null, data: { ...STARTERS[kind][Number(el.dataset.i)][1] } }; app.render();
+    [...document.querySelectorAll('[data-form="item"] input, [data-form="item"] textarea')].find((x) => !x.value)?.focus(); },
   'item-edit': (el) => { if (!editSafe()) return; const i = state.items.find((x) => x.id === el.dataset.id); ui.error = null; ui.edit = { kind: i.kind, id: i.id, data: { ...i.data } }; app.render(); window.scrollTo(0, 0); },
   'item-cancel': () => { if (!editSafe()) return; ui.edit = null; ui.error = null; app.render(); },
   'item-delete': (el) => twice(el.dataset.id, async () => {

@@ -102,158 +102,6 @@ export function renderCheckoutSuccess() {
 }
 
 
-export function renderLanding() {
-  const checks = [
-    'Overzicht van je digitale accounts',
-    'Persoonlijke wensen en duidelijke instructies',
-    'Brieven voor wie je lief is',
-    'Versleuteld met een code die alleen jij hebt',
-    'Vrijgave pas na controle door twee mensen',
-    'Geen wachtwoorden: die horen in een wachtwoordmanager',
-  ];
-  const checkListHtml = checks.map(c => `<li>${iconSvg('check', 16)}<span>${esc(c)}</span></li>`).join('');
-
-  const sharedFeatures = PLANS[0].features;
-  const featureListHtml = sharedFeatures.map(f => `<li>${iconSvg('check', 14)}<span>${esc(f)}</span></li>`).join('');
-  const plansHtml = `
-    <div class="plan-card">
-      <h3>Maandelijks</h3>
-      <div class="plan-price-row"><span class="plan-price">€3,95</span><span class="plan-period">/ maand</span></div>
-      <p class="plan-billing">Maandelijks opzegbaar</p>
-      <ul class="plan-features">${featureListHtml}</ul>
-      <button class="btn btn-secondary btn-block" data-nav="signup" data-plan="compleet" data-billing="month">Aan de slag</button>
-    </div>
-    <div class="plan-card plan-card--featured">
-      <span class="plan-badge">Meest gekozen</span>
-      <h3>Jaarlijks</h3>
-      <div class="plan-price-row"><span class="plan-price">€39,95</span><span class="plan-period">/ jaar</span></div>
-      <p class="plan-billing" style="display:flex;align-items:center;gap:6px;">
-        Jaarlijks gefactureerd
-        <span style="background:#2F5DD9;color:#fff;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:20px;letter-spacing:.03em;">BESPAAR 16%</span>
-      </p>
-      <ul class="plan-features">${featureListHtml}</ul>
-      <button class="btn btn-primary btn-block" data-nav="signup" data-plan="compleet" data-billing="year">Aan de slag</button>
-    </div>`;
-
-  const faqs = FAQS;
-  const faqHtml = faqs.map((f, i) => `
-    <div class="faq-item ${ui.openFaqIndex === i ? 'open' : ''}">
-      <button type="button" class="faq-question" data-action="toggle-faq" data-index="${i}">
-        <span>${esc(f.q)}</span>
-        ${iconSvg('chevron-down', 18)}
-      </button>
-      <div class="faq-answer"><p>${esc(f.a)}</p></div>
-    </div>
-  `).join('');
-
-  return `
-    <nav class="publicnav">
-      <div class="publicnav-inner">
-        <a href="#" class="brand" data-nav="landing"><span class="brand-mark">${logoMark(34)}</span> AfterFile</a>
-        <div class="publicnav-links">
-          <a href="#" data-nav="melden">Voor naasten</a>
-          <a href="#" data-nav="partner" style="font-weight:500;">Voor partners</a>
-          <button class="btn btn-secondary btn-sm" data-nav="login" style="margin-right:6px;">Inloggen</button>
-          <button class="btn btn-primary btn-sm" data-nav="signup" data-plan="compleet">Nu abonneren</button>
-        </div>
-      </div>
-    </nav>
-    <main class="page">
-      <div class="container">
-        <div class="hero-split">
-          <div class="hero-photo">
-            <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=80" alt="Een glimlachend persoon, gerustgesteld dat alles geregeld is" loading="lazy">
-            <div class="photo-callout">${iconSvg('check', 14)} Alles is geregeld</div>
-          </div>
-          <div class="hero-content">
-            <div class="hero-kicker"><span class="brand-mark">${logoMark(27)}</span> AfterFile</div>
-            <h1>Als jou iets overkomt, weten je dierbaren dan wat belangrijk is?</h1>
-            <p class="hero-sub">Leg vast welke accounts je hebt, wat je wensen zijn en wat je nog wilt zeggen. Voor de mensen die je vertrouwt.</p>
-            <ul class="check-list">${checkListHtml}</ul>
-            <div class="hero-cta-row">
-              <button class="btn btn-primary btn-lg" data-nav="signup" data-plan="compleet">Aan de slag</button>
-              <span class="hero-cta-note">Kies jaarlijks en bespaar 16%, of begin maandelijks en pas later aan.</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="section-divider"></div>
-
-        <section class="security-section">
-          <div class="section-heading">
-            <span class="kicker">Beveiliging</span>
-            <h2>Wij kunnen je opgeslagen teksten niet lezen.</h2>
-            <p>Zo werkt het, zonder kleine lettertjes.</p>
-          </div>
-          <div class="security-grid">
-            <div class="security-card">
-              <div class="card-icon">${iconSvg('shield-check', 18)}</div>
-              <h3>Versleuteld, altijd</h3>
-              <p>Je accounts, wensen, instructies en brieven worden op je eigen apparaat versleuteld, voordat ze naar ons gaan.</p>
-            </div>
-            <div class="security-card">
-              <div class="card-icon">${iconSvg('lock', 18)}</div>
-              <h3>Eén persoonlijke code</h3>
-              <p>Alleen met jouw code zijn je gegevens te lezen. Wij bewaren die code niet. Raak je hem kwijt, dan kunnen we hem niet herstellen.</p>
-            </div>
-            <div class="security-card">
-              <div class="card-icon">${iconSvg('eye-off', 18)}</div>
-              <h3>Strikte toegangscontrole</h3>
-              <p>Na een overlijdensmelding controleren twee medewerkers de akte. Er geldt een wachttijd van minimaal 30 dagen en je krijgt waarschuwingen.</p>
-            </div>
-          </div>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <section class="pricing-section">
-          <div class="section-heading">
-            <span class="kicker">Pakketten</span>
-            <h2>Compleet geregeld, voor iedereen</h2>
-            <p>Één pakket, alles inbegrepen. Kies jaarlijks voor de beste prijs, of begin maandelijks.</p>
-          </div>
-          <div class="pricing-grid">${plansHtml}</div>
-          <p class="control-line">${iconSvg('lock', 13)} Overzicht voor jezelf. Rust voor wie je lief is. Dat is AfterFile.</p>
-          <p class="payment-row">Visa · Mastercard · iDEAL</p>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <section class="partner-landing-section">
-          <div class="partner-landing-inner">
-            <div class="partner-landing-left">
-              <span class="kicker">Voor professionals</span>
-              <h2>Werkt u in de financiële of juridische sector?</h2>
-              <p>Word exclusief partner van AfterFile in uw regio.</p>
-              <a href="#" class="btn btn-secondary" data-nav="partner" style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;">Meer informatie voor partners ${iconSvg('chevron-right', 15)}</a>
-            </div>
-            <div class="partner-landing-right">
-              <div class="partner-usp">${iconSvg('shield-check', 16)} <span><strong>Exclusief per regio</strong>, maximaal één partner per beroepsgroep</span></div>
-              <div class="partner-usp">${iconSvg('shield-check', 16)} <span><strong>Gratis in de startfase</strong>, in ruil voor promotie bij uw cliënten</span></div>
-              <div class="partner-usp">${iconSvg('shield-check', 16)} <span><strong>Eigen verwijslink</strong>, direct inzetbaar in nieuwsbrief of op website</span></div>
-            </div>
-          </div>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <section class="faq-section">
-          <div class="section-heading">
-            <span class="kicker">Veelgestelde vragen</span>
-            <h2>Nog vragen?</h2>
-          </div>
-          <div class="faq-list">${faqHtml}</div>
-        </section>
-      </div>
-    </main>
-    ${renderSiteFooter()}
-  `;
-}
-
-// Statuspaneel onder het meldformulier op de landingspagina: toont het resultaat van de
-// laatst ingediende melding (gevonden/al lopend/al gedeeld/niet gevonden). Hergebruikt
-// bewust de .checkin-card/.status-pill stijlen die eerder voor de (nu verwijderde)
-
 export function renderSignup() {
   const planKey = ui.selectedPlanKey || 'compleet';
   const plan = PLANS.find(p => p.key === planKey) || PLANS[0];
@@ -281,7 +129,7 @@ export function renderSignup() {
           <div class="checkout-main">
             <form id="signup-form" novalidate>
               <div class="checkout-step">
-                <h2 class="checkout-step-title">1. Uw e-mailadres <span class="info-dot" title="Je e-mailadres wordt gebruikt om in te loggen en voor herinneringen.">${iconSvg('info', 17)}</span></h2>
+                <h2 class="checkout-step-title">1. Je e-mailadres <span class="info-dot" title="Je e-mailadres wordt gebruikt om in te loggen en voor herinneringen.">${iconSvg('info', 17)}</span></h2>
                 <div class="field ${emailError ? 'invalid' : ''}">
                   <input id="su-email" name="email" type="email" placeholder="E-mailadres" autocomplete="email" autofocus value="${esc(ui.signupDraftEmail)}">
                 </div>
@@ -466,8 +314,6 @@ export function renderPartner() {
 }
 
 export function wirePublic() {
-  document.querySelector('.hero-photo img')?.addEventListener('error', (e) => { e.target.parentElement.classList.add('photo-fallback'); e.target.remove(); });
-
   const signupForm = document.getElementById('signup-form');
   if (signupForm) signupForm.addEventListener('submit', async (e) => {
     e.preventDefault();

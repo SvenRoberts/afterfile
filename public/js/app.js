@@ -1,13 +1,14 @@
 // Start van de app: sessie, navigatie en het koppelen van knoppen en formulieren.
 import { app, emptyData, esc, flashToast, iconSvg, logoMark, pageHeader, renderSiteFooter, state, supabase, ui } from './core.js';
 import * as pub from './public.js';
+import { renderLanding, wireLanding } from './landing.js';
 import * as sub from './subscription.js';
 import * as content from './content.js';
 import * as release from './release.js';
 
 const actions = { ...content.actions, ...release.actions };
 const forms = { ...content.forms, ...release.forms };
-const PUBLIC = { landing: pub.renderLanding, login: pub.renderLogin, signup: pub.renderSignup, partner: pub.renderPartner, privacy: pub.renderPrivacy, melden: release.renderReport, openen: release.renderOpen };
+const PUBLIC = { landing: renderLanding, login: pub.renderLogin, signup: pub.renderSignup, partner: pub.renderPartner, privacy: pub.renderPrivacy, melden: release.renderReport, openen: release.renderOpen };
 const PRIVATE = {
   dashboard: content.renderDashboard, gegevens: content.renderPersonalInfo, contacten: content.renderContacts, code: content.renderCodePage, overzicht: content.renderOverview,
   faq: pub.renderFaqPage, privacy: pub.renderPrivacy, subscription: sub.renderSubscription, invite: sub.renderInvite, admin: release.renderAdmin,
@@ -41,7 +42,7 @@ app.render = () => {
   else if (!state.loaded) html = shell(ui.loadError ? `${pageHeader({ kicker: 'Storing', title: 'Je gegevens laden niet.' })}<p>Controleer je internet. Er is niets verwijderd.</p><button class="btn btn-primary" data-action="retry">Opnieuw proberen</button>` : '<p>Even laden…</p>');
   else html = shell((PRIVATE[state.view] || PRIVATE.dashboard)());
   root.innerHTML = html;
-  pub.wirePublic(); if (state.account) sub.wireSubscription();
+  pub.wirePublic(); wireLanding(); if (state.account) sub.wireSubscription();
   content.touchIdle();
 };
 app.navigate = (view) => {
