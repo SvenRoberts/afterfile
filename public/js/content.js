@@ -445,16 +445,17 @@ async function migrate() {
     }
     const up = await supabase.from('profiles').update(clear).eq('id', uid()); if (up.error) throw up.error;
     if (clear.instructions === '') { l.instructions = ''; state.account.oldInstructions = ''; }
-    if (!state.contacts.length) {
-      const seen = new Set();
-      for (const c of l.contacts) {
-        const email = (c.email || '').trim().toLowerCase();
-        if (!email || seen.has(email) || seen.size >= 5) continue; seen.add(email);
-        const { data } = await supabase.from('trusted_contacts').insert({ account_id: uid(), name: (c.name || email).slice(0, 120), email, relationship: (c.relationship || '').slice(0, 80) }).select('id, name, email, relationship, invited_at').single();
-        if (data) state.contacts.push(data);
-      }
+    // Contacten: een oude regel gaat pas weg als het contact echt is overgezet of er al stond.
+    const have = new Set(state.contacts.map((c) => c.email.toLowerCase())); let left = 0;
+    for (const c of l.contacts) {
+      const email = (c.email || '').trim().toLowerCase();
+      if (!email || have.has(email)) continue;
+      if (state.contacts.length >= 5) { left++; continue; }
+      const { data, error } = await supabase.from('trusted_contacts').insert({ account_id: uid(), name: (c.name || email).slice(0, 120), email, relationship: (c.relationship || '').slice(0, 80) }).select('id, name, email, relationship, invited_at').single();
+      if (error) throw error;
+      have.add(email); state.contacts.push(data);
     }
-    await supabase.from('contacts').delete().eq('account_id', uid());
+    if (!left) { const del = await supabase.from('contacts').delete().eq('account_id', uid()); if (del.error) throw del.error; }
     l.contacts = [];
     if (!l.assets.length && !l.instructions) { await supabase.from('vault_data').delete().eq('user_id', uid()); state.legacy = null; }
     flashToast(stuck.length ? 'Deels overgezet. Kijk hieronder wat nog aandacht vraagt.' : 'Alles is versleuteld overgezet.');
