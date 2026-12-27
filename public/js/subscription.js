@@ -1,5 +1,5 @@
 // Abonnement en vrienden uitnodigen. Gebruikt de bestaande Stripe-functies.
-import { app, esc, flashToast, iconSvg, pageHeader, PLANS, state, supabase, SUPABASE_KEY, SUPABASE_URL, ui } from './core.js';
+import { app, callFunction, esc, flashToast, iconSvg, pageHeader, PLANS, state, supabase, SUPABASE_KEY, SUPABASE_URL, ui } from './core.js';
 
 async function startCheckout(planKey) {
   if (!supabase || !state.account || ui.checkoutRedirecting) return;
@@ -398,22 +398,13 @@ export function wireSubscription() {
     ui.inviteFriendSubmitting = true;
     app.render();
     try {
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/send-referral-invite`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY },
-        body: JSON.stringify({
-          friendEmail,
-          refCode,
-          inviterName: (state.account && state.account.name) || '',
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.ok) throw new Error(json.error || 'Versturen mislukt');
+      const res = await callFunction('send-referral-invite', { friendEmail });
+      if (!res.ok) throw new Error(res.data?.error || 'server');
       ui.inviteFriendSent = true;
       ui.inviteFriendEmail = '';
       setTimeout(() => { ui.inviteFriendSent = false; app.render(); }, 5000);
     } catch (err) {
-      ui.inviteFriendError = 'Er ging iets mis. Probeer het opnieuw.';
+      ui.inviteFriendError = { rate: 'Je kunt maximaal 5 uitnodigingen per dag versturen. Probeer het morgen weer.', recent: 'Dit adres heeft deze week al een uitnodiging gekregen.' }[err.message] || 'Er ging iets mis. Probeer het opnieuw.';
     }
     ui.inviteFriendSubmitting = false;
     app.render();
