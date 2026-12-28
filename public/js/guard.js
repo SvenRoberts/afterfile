@@ -58,7 +58,9 @@ export function findSecret(value) {
 
 export function checkFields(obj) {
   for (const [field, value] of Object.entries(obj)) {
-    const hit = findSecret(value);
+    // Bij "Hoe krijgt iemand toegang?" is één los woord met een cijfer erin vrijwel zeker de code zelf.
+    const bare = field === 'access' && /^\S*\d\S*$/.test(String(value).trim()) && !/^1password$/i.test(String(value).trim());
+    const hit = findSecret(value) ?? (bare ? { type: 'wachtwoord', message: 'Dit lijkt op een code of wachtwoord.' } : null);
     if (hit) return { field, ...hit };
   }
   return null;

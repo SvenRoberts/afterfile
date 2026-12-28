@@ -1,26 +1,18 @@
 // Persoonlijke code, versleutelde onderdelen, contacten, overzicht en het overzetten van oude gegevens.
 import * as cr from './crypto.js';
+import { accountFields, reshape } from './accounts.js';
 import { checkFields } from './guard.js';
 import { renderHouse } from './house.js';
 import { app, callFunction, emptyData, esc, flashToast, formatDate, iconSvg, pageHeader, state, supabase, toIsoDate, toNlDate, ui } from './core.js';
 
-const ACCOUNT_TYPES = ['E-mail', 'Bank', 'Verzekering', 'Pensioen', 'Beleggen', 'Crypto', 'Sociale media', 'Cloudopslag', 'Abonnement', 'Website of domein', 'Wachtwoordmanager', 'Telefoon of computer', 'Overig'];
 const WISH_TYPES = ['Uitvaart', 'Huisdieren', 'Persoonlijke spullen', 'Donatie', 'Sociale media', 'Overig'];
-const ACTIONS = ['Nog niet besloten', 'Opzeggen of sluiten', 'Overdragen', 'Bewaren', 'Herdenkingsstatus aanvragen'];
 
 // Eén beschrijving per soort: de lijst, het formulier en het overzicht worden hieruit opgebouwd.
 export const KINDS = {
   account: { view: 'accounts', plural: 'Accounts', one: 'account', icon: 'globe', title: 'Je digitale accounts.', sub: 'Leg vast wat je hebt en wat ermee moet gebeuren. Zonder wachtwoorden.',
     tip: 'Geen wachtwoorden, pincodes of herstelzinnen. Schrijf liever op waar iemand toegang vindt, bijvoorbeeld "staat in 1Password, noodkit ligt bij de notaris".',
     empty: 'Begin met je belangrijkste account: je e-mail.', head: (d) => d.name, badge: (d) => d.type,
-    fields: [
-      { key: 'name', label: 'Naam', placeholder: 'bijv. Gmail privé', required: true, max: 120 },
-      { key: 'type', label: 'Soort', options: ACCOUNT_TYPES },
-      { key: 'username', label: 'Gebruikersnaam of e-mailadres', placeholder: 'bijv. naam@voorbeeld.nl', max: 200 },
-      { key: 'where', label: 'Website of aanbieder', placeholder: 'bijv. gmail.com', max: 200 },
-      { key: 'action', label: 'Wat moet ermee gebeuren?', options: ACTIONS },
-      { key: 'notes', label: 'Toelichting', placeholder: 'bijv. Hier staan alle familiefoto\'s.', long: true, max: 4000 },
-    ] },
+    fields: accountFields },
   wish: { view: 'wensen', plural: 'Wensen', one: 'wens', icon: 'check', title: 'Je persoonlijke wensen.', sub: 'Wat vind jij belangrijk?',
     tip: 'Dit is geen testament. Wie wat erft, leg je vast bij de notaris.', empty: 'Denk aan je uitvaart, je huisdieren of een goed doel.', head: (d) => d.title, badge: (d) => d.type,
     fields: [
@@ -43,6 +35,7 @@ export const KINDS = {
       { key: 'text', label: 'Je brief', long: true, tall: true, required: true, max: 60000 },
     ] },
 };
+const fieldsOf = (kind, data) => { const x = KINDS[kind].fields; return typeof x === 'function' ? x(data) : x; };
 export const kindOfView = (view) => Object.keys(KINDS).find((k) => KINDS[k].view === view);
 // Voorzetjes: één tik en het formulier staat klaar.
 const STARTERS = {
@@ -214,15 +207,15 @@ const val = (d, f) => d?.[f.key] ?? '';
 function renderEditor(kind) {
   const k = KINDS[kind], e = ui.edit;
   const field = (f) => `
-    <div class="field ${e.bad === f.key ? 'invalid' : ''}"><label for="f-${f.key}">${f.label}${f.required || f.options ? '' : ' <span class="af-opt">(optioneel)</span>'}</label>
-    ${f.options ? `<select id="f-${f.key}" name="${f.key}">${f.options.map((o) => `<option ${val(e.data, f) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+    <div class="field ${e.bad === f.key ? 'invalid' : ''}"><label for="f-${f.key}">${f.label}${f.required || (f.options && f.options[0]) ? '' : ' <span class="af-opt">(optioneel)</span>'}</label>
+    ${f.options ? `<select id="f-${f.key}" name="${f.key}" ${f.reshape ? 'data-reshape' : ''}>${f.options.map((o) => `<option value="${esc(o)}" ${val(e.data, f) === o ? 'selected' : ''}>${esc(o || 'Maak een keuze')}</option>`).join('')}</select>`
       : f.long ? `<textarea id="f-${f.key}" name="${f.key}" rows="${f.tall ? 16 : 6}" maxlength="${f.max}" placeholder="${esc(f.placeholder || '')}">${esc(val(e.data, f))}</textarea>`
-      : `<input id="f-${f.key}" name="${f.key}" maxlength="${f.max}" placeholder="${esc(f.placeholder || '')}" value="${esc(val(e.data, f))}" autocomplete="off">`}</div>`;
+      : `<input id="f-${f.key}" name="${f.key}" maxlength="${f.max}" placeholder="${esc(f.placeholder || '')}" value="${esc(val(e.data, f))}" autocomplete="off">`}${f.hint ? `<div class="field-hint">${esc(f.hint)}</div>` : ''}</div>`;
   return `
     <div class="af-card">
       <h3>${e.id ? 'Aanpassen' : `Nieuwe ${k.one}`.replace('Nieuwe account', 'Nieuw account')}</h3>
       <form data-form="item" data-kind="${kind}" novalidate>
-        ${k.fields.map(field).join('')}
+        ${fieldsOf(kind, e.data).map(field).join('')}
         ${errorHtml()}
         <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : 'Versleuteld opslaan'}</button>
         <button type="button" class="btn btn-ghost" data-act="item-cancel">Annuleren</button></div>
@@ -230,7 +223,7 @@ function renderEditor(kind) {
     </div>`;
 }
 function details(kind, d) {
-  return KINDS[kind].fields.filter((f) => d[f.key] && KINDS[kind].head(d) !== d[f.key]).map((f) => `<div class="af-detail"><dt>${f.label}</dt><dd>${esc(d[f.key])}</dd></div>`).join('');
+  return fieldsOf(kind, d).filter((f) => d[f.key] && KINDS[kind].head(d) !== d[f.key]).map((f) => `<div class="af-detail"><dt>${f.label}</dt><dd>${esc(d[f.key])}</dd></div>`).join('');
 }
 export function renderKind(kind) {
   const g = gate(); if (g) return g;
@@ -266,12 +259,16 @@ async function putItem(kind, data, id) {
   if (at >= 0) state.items[at] = item; else state.items.push(item);
   return saved.id;
 }
-const readForm = (form, kind) => Object.fromEntries(KINDS[kind].fields.map((f) => [f.key, form[f.key].value.trim()]));
+const readForm = (form, kind) => Object.fromEntries(fieldsOf(kind, ui.edit.data).map((f) => [f.key, form.elements[f.key].value.trim()]).filter(([k, v]) => v || k === 'name'));
 
+// Andere soort gekozen: het formulier krijgt de vragen die daarbij horen.
+export function changeShape(el) {
+  ui.edit.data = reshape({ ...ui.edit.data, type: el.value }); ui.edit.bad = null; ui.error = null; app.render(); document.getElementById(el.id)?.focus();
+}
 async function saveItem(form) {
   const kind = form.dataset.kind, data = readForm(form, kind), e = ui.edit;
   e.data = data; e.bad = null; ui.error = null;
-  const missing = KINDS[kind].fields.find((f) => f.required && !data[f.key]);
+  const missing = fieldsOf(kind, data).find((f) => f.required && !data[f.key]);
   if (missing) { e.bad = missing.key; ui.error = `Vul "${missing.label}" in.`; return app.render(); }
   const secret = checkFields(data);
   if (secret) { e.bad = secret.field; ui.error = `${secret.message} Dat slaan we bewust niet op. Haal het weg en schrijf op waar iemand het kan vinden. Klopt dit niet, formuleer het dan iets anders.`; return app.render(); }
@@ -477,7 +474,7 @@ const isSecret = (key) => /password|pin/i.test(key);
 function convert(a) {
   const x = a.extra || {}, rest = Object.entries(x).filter(([k]) => !isSecret(k) && !['loginEmail', 'url', 'provider', 'platform', 'bankName', 'registrar', 'app'].includes(k)).map(([, v]) => v);
   const types = { email: 'E-mail', bank: 'Bank', crypto: 'Crypto', broker: 'Beleggen', pension: 'Pensioen', website: 'Website of domein', domain: 'Website of domein', cloud: 'Cloudopslag', 'password-manager': 'Wachtwoordmanager', phone: 'Telefoon of computer', laptop: 'Telefoon of computer' };
-  return { name: (a.name || a.type_label || 'Zonder naam').slice(0, 120), type: types[a.type_key] || 'Overig', username: (x.loginEmail || '').slice(0, 200), where: (x.url || x.provider || x.platform || x.bankName || x.registrar || x.app || '').slice(0, 200), action: ACTIONS[0],
+  return { name: (a.name || a.type_label || 'Zonder naam').slice(0, 120), type: types[a.type_key] || 'Overig', username: (x.loginEmail || '').slice(0, 200), where: (x.url || x.provider || x.platform || x.bankName || x.registrar || x.app || '').slice(0, 200), action: 'Nog niet besloten',
     notes: [a.description, a.location && `Locatie: ${a.location}`, ...rest, a.notes].filter(Boolean).join('\n').slice(0, 4000) };
 }
 function renderMigration() {
