@@ -56,7 +56,7 @@ export function renderLanding() {
       </div></section>
 
       <section class="lp-dark"><div class="lp-wrap">
-        <h2>Wij kunnen je teksten niet lezen. Probeer maar.</h2>
+        <h2>Je teksten gaan op slot voordat wij ze krijgen. Probeer maar.</h2>
         <div class="lock-grid">
           <div><label for="lock-in">Typ een zin</label><textarea id="lock-in" rows="4" maxlength="160" spellcheck="false">Lieve Anna, de sleutel ligt onder de tweede plank.</textarea></div>
           <div><span class="lock-label">Dit is wat wij ontvangen</span><output id="lock-out" for="lock-in"></output></div>

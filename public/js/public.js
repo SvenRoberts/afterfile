@@ -3,7 +3,7 @@ import { app, callFunction, esc, iconSvg, logoMark, pageHeader, PLANS, renderSit
 
 export const FAQS = [
   { q: 'Wat is AfterFile?', a: 'Een persoonlijke plek om vast te leggen welke digitale accounts je hebt, wat je wensen zijn, wat naasten moeten regelen en wat je hun nog wilt zeggen.' },
-  { q: 'Hoe worden mijn gegevens beveiligd?', a: 'Je accounts, wensen, instructies en brieven worden in je browser versleuteld en daarna in onze database bewaard. Jij opent ze met je persoonlijke code. Je vertrouwde contact heeft een eigen codekaart, die pas werkt na onze controle. Wij bewaren die codes niet en kunnen de opgeslagen teksten niet lezen. Wel zichtbaar voor ons zijn je naam, geboortedatum en e-mailadres, je contacten, je abonnement en hoeveel onderdelen je hebt opgeslagen. Geen enkel systeem is volledig waterdicht.' },
+  { q: 'Hoe worden mijn gegevens beveiligd?', a: 'Je accounts, wensen, instructies en brieven worden in je browser versleuteld en daarna in onze database bewaard. Jij opent ze met je persoonlijke code. Je vertrouwde contact heeft een eigen codekaart, die pas werkt na onze controle. Wij bewaren die codes niet en openen je teksten niet. Laat je ons een codekaart mailen, dan gaat die ene code via ons mailbedrijf, dat een kopie van de mail bewaart. Wil je dat niet, print de kaart dan. Wel zichtbaar voor ons zijn je naam, geboortedatum en e-mailadres, je contacten, je abonnement en hoeveel onderdelen je hebt opgeslagen. Geen enkel systeem is volledig waterdicht.' },
   { q: 'Wat als ik mijn persoonlijke code kwijtraak?', a: 'Ben je nog ingelogd op een apparaat waar je gegevens open staan, dan maak je daar een nieuwe code. Anders kun jij je teksten niet meer openen, en wij ook niet. Je contact kan ze na je overlijden nog wel openen met zijn eigen codekaart. Bewaar de codekaart daarom op minstens twee veilige plekken.' },
   { q: 'Waarom kan ik geen wachtwoorden opslaan?', a: 'Bewust. Wachtwoorden, pincodes, DigiD-gegevens en crypto-herstelzinnen zijn te gevoelig om hier te bewaren. Gebruik een wachtwoordmanager en leg bij AfterFile vast welke je gebruikt en waar de noodtoegang ligt.' },
   { q: 'Hoe krijgen mijn naasten toegang?', a: 'Een vertrouwd contact meldt het overlijden via "Voor naasten" en stuurt de akte van overlijden mee. Twee medewerkers controleren de melding. Na minimaal een week krijgt het contact een link. Samen met de codekaart die jij aan je contact hebt gegeven, gaan de gegevens open. Die kaart heeft een eigen code en werkt alleen met onze link.' },
@@ -35,7 +35,8 @@ export function renderPrivacy() {
     <div class="af-table-wrap"><table class="af-table">
       <thead><tr><th>Gegeven</th><th>Bewaren we dit?</th><th>Kunnen wij het lezen?</th></tr></thead><tbody>
       ${row('Accounts, wensen, instructies, brieven', 'Ja, versleuteld in onze database', 'Nee')}
-      ${row('Je persoonlijke code en de codes van je contacten', 'Nee', 'Nee')}
+      ${row('Je persoonlijke code', 'Nee', 'Nee')}
+      ${row('De code van een contact', 'Nee. Laat je hem mailen, dan staat hij wel in die mail', 'Alleen als je hem laat mailen')}
       ${row('Naam, geboortedatum, e-mailadres', 'Ja', 'Ja, nodig om een akte te controleren')}
       ${row('Naam en e-mailadres van contacten', 'Ja', 'Ja, nodig om contact op te nemen')}
       ${row('Akte van overlijden', 'Tot 30 dagen na de beslissing', 'Ja, alleen voor controle')}

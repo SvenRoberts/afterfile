@@ -15,7 +15,7 @@ export function renderReport() {
   const r = ui.report;
   if (r.done) return wrap(`${pageHeader({ kicker: 'Voor naasten', title: 'Je melding is ontvangen.' })}<div class="af-card">
     <p>Twee medewerkers controleren de melding en de akte. De gegevens kunnen op zijn vroegst op <strong>${esc(formatDate(new Date(r.done)))}</strong> beschikbaar komen. Je krijgt dan een e-mail.</p>
-    <p>Zoek intussen je codekaart op. Die kreeg je van de overledene. Je hebt hem straks nodig om de gegevens te lezen. AfterFile heeft de code niet.</p></div>`);
+    <p>Zoek intussen je codekaart op. Die kreeg je van de overledene. Je hebt hem straks nodig om de gegevens te lezen. AfterFile bewaart de code niet.</p></div>`);
   if (r.token && r.people) return wrap(`${pageHeader({ kicker: 'Voor naasten', title: 'Overlijden melden.', sub: 'We leven met je mee. Dit duurt ongeveer drie minuten.' })}
     ${r.people.length ? `<div class="af-card"><form data-form="report-submit" novalidate>
       <div class="field"><label for="r-who">Wie is er overleden?</label><select id="r-who" name="contact_id">${r.people.length > 1 ? '<option value="">Kies een naam</option>' : ''}${r.people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>
@@ -47,7 +47,7 @@ export function renderOpen() {
     <form data-form="open-code" novalidate><div class="field"><label for="o-code">Code van je codekaart</label>
       <input id="o-code" name="code" class="af-code-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
       <div class="field-hint">De code blijft op dit apparaat. AfterFile vraagt er nooit om.</div></div>${err(o)}<button class="btn btn-primary">Openen</button></form>
-      <p class="af-note">Kaart kwijt? Met de kaart van een ander vertrouwd contact lukt het ook, of met de eigen codekaart van ${esc(o.name)}. Kijk bij persoonlijke papieren, in een kluis of vraag het de notaris. Wij kunnen de code niet herstellen.</p>` : '<p>Er zijn geen gegevens vastgelegd.</p>'}</div>`);
+      <p class="af-note">Kaart kwijt? Met de kaart van een ander vertrouwd contact lukt het ook, of met de eigen codekaart van ${esc(o.name)}. Kijk bij persoonlijke papieren, in een kluis of vraag het de notaris. Kreeg je de code per mail? Zoek dan op "codekaart". Wij bewaren de code niet.</p>` : '<p>Er zijn geen gegevens vastgelegd.</p>'}</div>`);
   return wrap(`<div class="af-card">${o.error ? `${err(o)}<p>Mail info@afterfile.nl voor een nieuwe link.</p>` : '<p>Even laden…</p>'}</div>`);
 }
 export async function openReleaseLink(token) {

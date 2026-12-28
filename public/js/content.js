@@ -310,29 +310,14 @@ function renderCard() {
         <p>Voor de gegevens van: ${esc(ownName())}<br>Gemaakt op: ${esc(formatDate(new Date()))}</p>
         <p class="af-codecard-help">Bewaar deze kaart goed. Is ${esc(ownName())} overleden? Ga naar afterfile.nl, kies "Voor naasten" en meld het overlijden met het e-mailadres ${esc(c.contact.email)}. Na controle krijg je een link. Met die link en deze code open je de gegevens. AfterFile vraagt nooit om deze code.</p>
       </div>
-      <div class="af-row"><button class="btn btn-primary btn-sm" data-act="card-mail" ${ui.busy ? 'disabled' : ''}>Mail aan ${name} openen</button>
-        <button class="btn btn-secondary btn-sm" data-act="card-print" ${ui.busy ? 'disabled' : ''}>Kaart printen</button>
-        ${navigator.share ? `<button class="btn btn-secondary btn-sm" data-act="card-share" ${ui.busy ? 'disabled' : ''}>Delen</button>` : ''}
-        <button class="btn btn-secondary btn-sm" data-act="card-copy" ${ui.busy ? 'disabled' : ''}>Bericht kopiëren</button></div>
-      <p class="af-note">De mail staat klaar in je eigen mailprogramma, met de code erin. Je hoeft alleen op verzenden te drukken. Zo krijgen wij de code nooit te zien. Liever nog veiliger? Print de kaart en geef hem zelf. De code zie je alleen nu. Raakt hij kwijt, dan maak je een nieuwe.</p>
+      <div class="af-row"><button class="btn btn-primary" data-act="card-send" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : `Verstuur naar ${name}`}</button>
+        <button class="btn btn-secondary" data-act="card-print" ${ui.busy ? 'disabled' : ''}>Kaart printen</button></div>
+      <p class="af-note">We mailen de kaart naar <strong>${esc(c.contact.email)}</strong>. Klopt dat adres? De code gaat dan via ons mailbedrijf, dat een kopie van de mail bewaart. Met alleen de code kan niemand iets openen. Wil je dat niemand anders de code ziet, print de kaart dan en geef hem zelf.</p>
       ${errorHtml()}
-      <div class="af-row"><button class="btn btn-secondary" data-act="card-done" ${ui.busy ? 'disabled' : ''}>${c.saved ? 'Klaar' : 'Ik heb de code overgeschreven'}</button>
+      <div class="af-row"><button class="btn btn-secondary" data-act="card-done" ${ui.busy ? 'disabled' : ''}>${c.saved ? 'Klaar' : 'Ik geef hem zelf'}</button>
       ${c.saved ? '' : '<button class="btn btn-ghost" data-act="card-cancel">Annuleren</button>'}</div>
     </div>`;
 }
-const CARD_SUBJECT = 'Jouw codekaart van AfterFile';
-const cardMessage = (c) => `Hoi ${c.contact.name},
-
-Ik heb je bij AfterFile aangewezen als vertrouwd contact. Dit is jouw codekaart. Bewaar hem goed, het liefst geprint.
-
-Code: ${c.code}
-
-Met deze code alleen kan niemand iets openen. Overlijd ik, ga dan naar afterfile.nl, kies "Voor naasten" en meld het met dit e-mailadres: ${c.contact.email}. Na de controle krijg je een link. Met die link en deze code open je mijn gegevens.
-
-AfterFile vraagt nooit om deze code.
-
-Groet,
-${ownName()}`;
 const printCard = () => { document.body.classList.add('print-card'); window.print(); document.body.classList.remove('print-card'); };
 // Eerst vastleggen, dan pas mailen, printen of delen: zo wordt er nooit een kaart uitgedeeld die niet werkt.
 async function useCard(then) {
@@ -379,13 +364,14 @@ export function renderContacts() {
       <div class="field"><label for="c-name">Naam</label><input id="c-name" name="name" maxlength="120" value="${esc(f?.name)}" autocomplete="off"></div>
       <div class="field"><label for="c-email">E-mailadres</label><input id="c-email" name="email" type="email" maxlength="254" value="${esc(f?.email)}" autocomplete="off"></div>
       <div class="field"><label for="c-rel">Relatie <span class="af-opt">(optioneel)</span></label><input id="c-rel" name="relationship" maxlength="80" placeholder="bijv. partner, kind, executeur" value="${esc(f?.relationship)}" autocomplete="off"></div>
-      ${errorHtml()}<p class="af-note">Dit contact krijgt een e-mail met uitleg. Daarin staat geen code. De codekaart maak je in de volgende stap.</p>
+      ${errorHtml()}<p class="af-note">In de volgende stap maken we de codekaart en kun je hem meteen versturen.</p>
       <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>Contact opslaan</button>${list.length ? '<button type="button" class="btn btn-ghost" data-act="contact-cancel">Annuleren</button>' : ''}</div></form></div>`
     : '<p><button class="btn btn-primary" data-act="contact-new">Contact toevoegen</button></p>'}`;
 }
-async function invite(id) {
+const markInvited = (id) => { const c = state.contacts.find((x) => x.id === id); if (c) c.invited_at = new Date().toISOString(); };
+async function invite(id) { // uitleg zonder code
   const r = await callFunction('invite-contact', { contact_id: id });
-  if (r.ok) { const c = state.contacts.find((x) => x.id === id); if (c) c.invited_at = new Date().toISOString(); }
+  if (r.ok) markInvited(id);
   return r.ok;
 }
 async function saveContact(form) {
@@ -400,6 +386,7 @@ async function saveContact(form) {
   ui.busy = false;
   if (error) { ui.error = error.code === '23505' ? 'Dit e-mailadres staat er al bij.' : 'Opslaan is niet gelukt. Probeer het opnieuw.'; return app.render(); }
   state.contacts.push(data); ui.contactForm = null; app.render();
+  if (state.keyring && cr.canMakeCard(state.key) && state.view === 'contacten') { flashToast(`${data.name} is toegevoegd.`); return startCard(data); } // uitleg en kaart gaan samen in één mail
   flashToast(await invite(data.id) ? `${data.name} is toegevoegd en heeft een e-mail gekregen.` : `${data.name} is toegevoegd, maar de e-mail is niet verstuurd.`);
   if (state.keyring && state.view === 'contacten') await startCard(data); else app.render();
 }
@@ -559,10 +546,15 @@ export const actions = {
   'card-make': () => makeCard(),
   'card-cancel': () => { ui.card = null; ui.error = null; app.render(); },
   'card-print': () => useCard(printCard),
-  'card-mail': () => useCard((c) => Object.assign(document.createElement('a'), { href: `mailto:${encodeURIComponent(c.contact.email)}?subject=${encodeURIComponent(CARD_SUBJECT)}&body=${encodeURIComponent(cardMessage(c).replace(/\n/g, '\r\n'))}` }).click()),
-  'card-share': () => useCard((c) => navigator.share({ title: CARD_SUBJECT, text: cardMessage(c) }).catch(() => {})),
-  'card-copy': () => useCard((c) => navigator.clipboard.writeText(cardMessage(c)).then(() => flashToast('Bericht gekopieerd. Plak het in een mail of app aan je contact.'), () => flashToast('Kopiëren lukt niet. Schrijf de code over.'))),
-  'card-done': () => useCard((c) => { ui.card = null; app.render(); flashToast(`De codekaart voor ${c.contact.name} is actief.`); }),
+  'card-send': () => useCard(async (c) => {
+    ui.busy = true; app.render();
+    const r = await callFunction('invite-contact', { contact_id: c.contact.id, code: c.code });
+    ui.busy = false;
+    if (r.ok) { markInvited(c.contact.id); ui.card = null; flashToast(`De codekaart is verstuurd naar ${c.contact.email}.`); }
+    else ui.error = r.data?.error === 'rate' ? 'Je hebt vandaag al veel mails verstuurd. Print de kaart, of maak morgen een nieuwe.' : 'De mail is niet verstuurd. De kaart zelf werkt wel. Probeer het opnieuw of print hem.';
+    app.render();
+  }),
+  'card-done': () => useCard(async (c) => { ui.card = null; app.render(); if (!c.contact.invited_at) await invite(c.contact.id); app.render(); flashToast(`De codekaart voor ${c.contact.name} is actief.`); }),
   lock: () => { lock(); ui.remembered = false; app.render(); },
   print: () => window.print(),
   toggle: (el) => { ui.open[el.dataset.id] = !ui.open[el.dataset.id]; ui.confirm = null; app.render(); },
