@@ -26,7 +26,7 @@ export function renderLanding() {
     ['Een contact meldt het', 'Alleen iemand die jij hebt aangewezen kan een melding doen, met de akte van overlijden.'],
     ['Twee mensen controleren', 'Twee medewerkers bekijken de akte, los van elkaar. Jij krijgt om de dag een waarschuwing.'],
     ['Een week wachttijd', 'Klopt het niet? Dan stop jij de melding met één klik en wordt er niets gedeeld.'],
-    ['Jouw code opent alles', 'Je contact krijgt een link. Met de codekaart die jij hebt achtergelaten, gaat het open.'],
+    ['Hun codekaart opent alles', 'Je contact krijgt een link. Samen met de codekaart die jij hebt gegeven, gaat het open.'],
   ];
   return `
     <nav class="publicnav"><div class="publicnav-inner">
@@ -61,7 +61,7 @@ export function renderLanding() {
           <div><label for="lock-in">Typ een zin</label><textarea id="lock-in" rows="4" maxlength="160" spellcheck="false">Lieve Anna, de sleutel ligt onder de tweede plank.</textarea></div>
           <div><span class="lock-label">Dit is wat wij ontvangen</span><output id="lock-out" for="lock-in"></output></div>
         </div>
-        <p>Je accounts, wensen, instructies en brieven gaan op slot voordat ze je apparaat verlaten. Daarna bewaren wij ze, zodat je er overal bij kunt. Alleen jouw persoonlijke code opent ze. Wij bewaren die code niet en kunnen hem dus ook niet herstellen. Wat je hier typt, blijft in je browser.</p>
+        <p>Je accounts, wensen, instructies en brieven gaan op slot voordat ze je apparaat verlaten. Daarna bewaren wij ze, zodat je er overal bij kunt. Alleen jouw persoonlijke code opent ze, en na de vrijgave ook de codekaart van je contact. Wij bewaren die codes niet en kunnen ze dus ook niet herstellen. Wat je hier typt, blijft in je browser.</p>
       </div></section>
 
       <section class="lp-sec"><div class="lp-wrap">

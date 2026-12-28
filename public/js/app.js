@@ -47,7 +47,7 @@ app.render = () => {
 };
 app.navigate = (view) => {
   if (!content.editSafe()) return;
-  Object.assign(ui, { edit: null, error: null, confirm: null, code: null, contactForm: null, contactRemoved: false, accountMenuOpen: false, open: {}, checkoutSuccess: false });
+  Object.assign(ui, { edit: null, error: null, confirm: null, code: null, contactForm: null, card: null, contactRemoved: false, accountMenuOpen: false, open: {}, checkoutSuccess: false });
   if (view === 'admin') ui.admin = {};
   if (view === 'melden') ui.report = {};
   if (view === 'herroepen') ui.withdraw = {};
@@ -82,7 +82,7 @@ document.addEventListener('input', (e) => { // bewaar wat je typt, ook als het s
   if (ui.edit && e.target.closest('[data-form="item"]')) { ui.edit.data[e.target.name] = e.target.value; ui.edit.dirty = true; }
   content.touchIdle();
 });
-window.addEventListener('beforeunload', (e) => { if (ui.edit?.dirty || ui.code) e.preventDefault(); });
+window.addEventListener('beforeunload', (e) => { if (ui.edit?.dirty || ui.code || ui.card?.code) e.preventDefault(); });
 
 // ---------- sessie ----------
 async function startSession(user) {

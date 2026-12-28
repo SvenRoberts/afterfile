@@ -36,7 +36,7 @@ export const KINDS = {
       { key: 'text', label: 'Uitleg', long: true, required: true, max: 20000 },
     ] },
   letter: { view: 'brieven', plural: 'Brieven', one: 'brief', icon: 'mail', title: 'Persoonlijke brieven.', sub: 'Woorden voor later.',
-    tip: 'Let op: iedereen met jouw persoonlijke code kan alle brieven lezen, niet alleen de persoon aan wie een brief gericht is.', empty: 'Schrijf je eerste brief. Je kunt hem altijd aanpassen.', head: (d) => `Aan ${d.to}`, badge: (d) => d.title,
+    tip: 'Let op: iedereen met een codekaart kan na de vrijgave alle brieven lezen, niet alleen de persoon aan wie een brief gericht is.', empty: 'Schrijf je eerste brief. Je kunt hem altijd aanpassen.', head: (d) => `Aan ${d.to}`, badge: (d) => d.title,
     fields: [
       { key: 'to', label: 'Aan', placeholder: 'bijv. Anna', required: true, max: 120 },
       { key: 'title', label: 'Onderwerp', placeholder: 'bijv. Voor je trouwdag', max: 120 },
@@ -60,20 +60,23 @@ const ofKind = (kind, items = state.items) => items.filter((i) => i.kind === kin
 const uid = () => state.account.id;
 
 // ---------- laden en ontgrendelen ----------
+const CARD_COLUMNS = 'contact_id, key_version, wrapped_key, sealed_kek, created_at';
+export const cardOf = (id) => state.cards.find((c) => c.contact_id === id);
 export async function loadContent() {
   const id = uid();
-  const [ring, items, contacts, open, assets, oldContacts] = await Promise.all([
+  const [ring, items, contacts, open, cards, assets, oldContacts] = await Promise.all([
     supabase.from('keyrings').select('version, wrapped_key').maybeSingle(),
     supabase.from('items').select('id, kind, key_version, ciphertext, updated_at').order('created_at'),
     supabase.from('trusted_contacts').select('id, name, email, relationship, invited_at').order('created_at'),
     supabase.rpc('my_open_report'),
+    supabase.from('contact_keys').select(CARD_COLUMNS),
     supabase.from('assets').select('*').eq('account_id', id), // oude tabellen; na stap 3 bestaan ze niet meer
     supabase.from('contacts').select('name, email, relationship').eq('account_id', id),
   ]);
-  const failed = [ring, items, contacts, open].find((r) => r.error);
+  const failed = [ring, items, contacts, open, cards].find((r) => r.error);
   if (failed) throw failed.error;
   if (!state.account || state.account.id !== id) return; // intussen uitgelogd
-  state.keyring = ring.data; state.rows = items.data; state.contacts = contacts.data; state.openReport = open.data?.[0] ?? null;
+  state.keyring = ring.data; state.rows = items.data; state.contacts = contacts.data; state.cards = cards.data; state.openReport = open.data?.[0] ?? null;
   const instructions = state.account.oldInstructions;
   state.legacy = (assets.data?.length || instructions || (oldContacts.data?.length && !contacts.data.length))
     ? { assets: assets.data ?? [], contacts: oldContacts.data ?? [], instructions } : null;
@@ -89,12 +92,12 @@ async function decryptAll() {
     try { return { ...r, data: await cr.decryptItem(state.key, uid(), r) }; } catch { return { ...r, data: null }; }
   }));
 }
-export function lock() { state.key = null; state.items = []; ui.edit = null; ui.open = {}; cr.forgetKeys(); }
+export function lock() { state.key = null; state.items = []; ui.edit = null; ui.card = null; ui.open = {}; cr.forgetKeys(); }
 
 let idle;
 export function touchIdle() { // na 30 minuten zonder activiteit vergrendelen, tenzij het apparaat is onthouden
   clearTimeout(idle);
-  if (!state.key || ui.remembered || ui.edit) return;
+  if (!state.key || ui.remembered || ui.edit || ui.card) return;
   idle = setTimeout(() => { lock(); flashToast('Vergrendeld na 30 minuten zonder activiteit.'); app.render(); }, 30 * 60 * 1000);
 }
 
@@ -105,7 +108,7 @@ function renderCodeSetup() {
   if (!c) return `
     ${pageHeader({ kicker: 'Eerste stap', title: 'Maak je persoonlijke code.' })}
     <div class="af-card af-narrow">
-      <p>Alles wat je vastlegt, gaat op slot met één code. Alleen wie de code heeft, kan het lezen. Jij nu, je naasten later.</p>
+      <p>Alles wat je vastlegt, gaat op slot met één code. Jij opent het met deze code. Voor je naasten maak je straks een eigen codekaart.</p>
       <ul class="af-list">
         <li>Je krijgt een kaart met de code, om te printen of over te schrijven.</li>
         <li>Je hebt hem nodig als je op een nieuw apparaat inlogt.</li>
@@ -123,7 +126,7 @@ function renderCodeSetup() {
         <p class="af-codecard-help">Voor naasten: ga naar afterfile.nl, kies "Voor naasten" en meld het overlijden. Na controle ontvang je een link. Met deze code open je de gegevens. AfterFile vraagt nooit om deze code.</p>
       </div>
       <div class="af-row"><button class="btn btn-secondary btn-sm" data-act="code-print">Kaart printen</button><button class="btn btn-secondary btn-sm" data-act="code-copy">Kopiëren</button></div>
-      <p class="af-note">Bewaar de kaart op minstens twee plekken, bijvoorbeeld thuis bij je papieren en bij je testament. Vertel je vertrouwde contact waar hij ligt. Mail hem niet.</p>
+      <p class="af-note">Bewaar de kaart op minstens twee plekken, bijvoorbeeld thuis bij je papieren en bij je testament. Mail hem niet. Je vertrouwde contacten krijgen een eigen kaart; die maak je bij Contacten.</p>
       <form data-form="code-confirm" novalidate>
         <div class="field"><label for="cc">Ter controle: typ de laatste 8 tekens van je code</label>
           <input id="cc" name="cc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"></div>
@@ -161,7 +164,7 @@ export function renderCodePage() {
   return `
     ${pageHeader({ kicker: 'Persoonlijke code', title: 'Jouw code.', sub: state.key ? 'Je gegevens staan open op dit apparaat.' : 'Je gegevens zijn vergrendeld.' })}
     ${state.key ? `<div class="af-card af-narrow"><h3>Nieuwe code maken</h3>
-      <p>Kaart kwijt, of mag iemand er niet meer bij? Maak een nieuwe code. Alles wordt opnieuw versleuteld en de oude code werkt niet meer.</p>
+      <p>Kaart kwijt, of mag iemand er niet meer bij? Maak een nieuwe code. Alles wordt opnieuw versleuteld en de oude code werkt niet meer. De codekaarten van je contacten blijven werken.</p>
       ${errorHtml()}
       <div class="af-row"><button class="btn btn-primary btn-sm" data-act="code-rotate">Nieuwe code maken</button><button class="btn btn-secondary btn-sm" data-act="lock">Nu vergrendelen</button></div></div>`
     : `<div class="af-card af-narrow"><h3>Heb je de code nog ergens?</h3>
@@ -182,12 +185,12 @@ async function finishCode(form) {
     let version = 1, key;
     if (c.mode === 'rotate') {
       // Haal eerst de laatste stand op, zodat er niets verloren gaat dat op een ander apparaat is toegevoegd.
-      const { data: rows, error } = await supabase.from('items').select('id, kind, key_version, ciphertext, updated_at').order('created_at');
-      if (error) throw error;
+      const [{ data: rows, error }, cards] = await Promise.all([supabase.from('items').select('id, kind, key_version, ciphertext, updated_at').order('created_at'), supabase.from('contact_keys').select(CARD_COLUMNS)]);
+      if (error || cards.error) throw error || cards.error;
       version = state.keyring.version + 1;
-      const next = await cr.createKeyring(c.code, uid(), version);
+      const next = await cr.createKeyring(c.code, uid(), version, { key: state.key, cards: cards.data });
       const items = await Promise.all(rows.map(async (r) => ({ id: r.id, ciphertext: await cr.encryptItem(next.key, uid(), { ...r, key_version: version }, await cr.decryptItem(state.key, uid(), r)) })));
-      const res = await supabase.rpc('rotate_keyring', { p_wrapped: next.wrapped, p_from: state.keyring.version, p_items: items });
+      const res = await supabase.rpc('rotate_keyring', { p_wrapped: next.wrapped, p_from: state.keyring.version, p_items: items, p_cards: next.cards });
       if (res.error) throw res.error;
       key = next.key;
     } else {
@@ -283,22 +286,58 @@ async function saveItem(form) {
 }
 
 // ---------- contacten ----------
+const ownName = () => state.personalInfo.fullName || state.account.name;
+function renderCard() {
+  const c = ui.card, name = esc(c.contact.name);
+  if (!c.code) return `
+    ${pageHeader({ kicker: 'Codekaart', title: `Een kaart voor ${name}.` })}
+    <div class="af-card af-narrow">
+      <ul class="af-list"><li>${name} krijgt een eigen code, anders dan die van jou.</li>
+        <li>De kaart werkt alleen met de link die wij sturen nadat een overlijden is gecontroleerd. Met de kaart alleen kan niemand iets openen, ook niet inloggen.</li>
+        ${cardOf(c.contact.id) ? `<li><strong>De vorige kaart van ${name} werkt daarna niet meer.</strong></li>` : ''}</ul>
+      <form data-form="card-make" novalidate><div class="field"><label for="ck">Bevestig met je eigen persoonlijke code</label>
+        <input id="ck" name="code" class="af-code-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
+        <div class="field-hint">Zo kan niemand anders op jouw apparaat een kaart maken. De code verlaat je apparaat niet.</div></div>
+        ${errorHtml()}<div class="af-row"><button class="btn btn-primary">Maak de kaart</button><button type="button" class="btn btn-ghost" data-act="card-cancel">Later</button></div></form>
+    </div>`;
+  return `
+    ${pageHeader({ kicker: 'Codekaart', title: `Geef deze kaart aan ${name}.` })}
+    <div class="af-card af-narrow">
+      <div class="af-codecard" id="codecard">
+        <div class="af-codecard-top">AfterFile codekaart voor ${name}</div>
+        <div class="af-code" id="the-code">${esc(c.code)}</div>
+        <p>Voor de gegevens van: ${esc(ownName())}<br>Gemaakt op: ${esc(formatDate(new Date()))}</p>
+        <p class="af-codecard-help">Bewaar deze kaart goed. Is ${esc(ownName())} overleden? Ga naar afterfile.nl, kies "Voor naasten" en meld het overlijden met het e-mailadres ${esc(c.contact.email)}. Na controle krijg je een link. Met die link en deze code open je de gegevens. AfterFile vraagt nooit om deze code.</p>
+      </div>
+      <div class="af-row"><button class="btn btn-secondary btn-sm" data-act="code-print">Kaart printen</button><button class="btn btn-secondary btn-sm" data-act="card-copy">Kopiëren</button></div>
+      <p class="af-note">Geef de kaart het liefst zelf, op papier. Wij sturen hem niet, want wij kennen deze code niet. Je ziet hem alleen nu. Raakt hij kwijt, dan maak je een nieuwe.</p>
+      ${errorHtml()}
+      <div class="af-row"><button class="btn btn-primary" data-act="card-save" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : 'Ik heb de kaart geprint of overgeschreven'}</button>
+      <button class="btn btn-ghost" data-act="card-cancel">Annuleren</button></div>
+    </div>`;
+}
+function cardStatus(c) {
+  const card = cardOf(c.id);
+  return card ? `<p class="af-cardstate ok">${iconSvg('check', 15)} Codekaart gemaakt op ${esc(formatDate(new Date(card.created_at)))}</p>` : `<p class="af-cardstate">${iconSvg('info', 15)} Heeft nog geen codekaart</p>`;
+}
 export function renderContacts() {
+  if (ui.card) return renderCard();
   const list = state.contacts, f = ui.contactForm;
   return `
     ${pageHeader({ kicker: 'Contacten', title: 'Vertrouwde contacten.', sub: 'Zij kunnen na je overlijden een melding doen en de gegevens opvragen.' })}
-    <div class="af-tip">${iconSvg('key', 16)}<span>Een contact kan pas iets lezen met jouw persoonlijke code. Spreek af waar de codekaart ligt. Kies bij voorkeur minstens twee contacten.</span></div>
+    <div class="af-tip">${iconSvg('key', 16)}<span>Geef elk contact een eigen codekaart. Die werkt alleen samen met de link die wij sturen nadat een overlijden is gecontroleerd. Kies bij voorkeur minstens twee contacten.</span></div>
     ${list.map((c) => `<div class="af-item"><div class="af-item-head"><strong>${esc(c.name)}</strong><span class="af-badge">${esc(c.relationship || 'Contact')}</span></div>
-      <div class="af-item-body"><p>${esc(c.email)}${c.invited_at ? '' : ' · nog geen e-mail ontvangen'}</p><div class="af-row">
+      <div class="af-item-body"><p>${esc(c.email)}${c.invited_at ? '' : ' · nog geen e-mail ontvangen'}</p>${cardStatus(c)}<div class="af-row">
+      <button class="btn ${cardOf(c.id) ? 'btn-secondary' : 'btn-primary'} btn-sm" data-act="card-new" data-id="${c.id}">${cardOf(c.id) ? 'Nieuwe kaart maken' : 'Codekaart maken'}</button>
       ${c.invited_at ? '' : `<button class="btn btn-secondary btn-sm" data-act="contact-invite" data-id="${c.id}">E-mail sturen</button>`}
       <button class="btn btn-danger-ghost btn-sm" data-act="contact-delete" data-id="${c.id}">${ui.confirm === c.id ? 'Zeker weten? Klik nogmaals' : 'Verwijderen'}</button></div></div></div>`).join('')}
-    ${ui.contactRemoved ? `<div class="af-tip af-warn">${iconSvg('info', 16)}<span>Kent deze persoon je code? Maak dan een <a href="#" data-nav="code">nieuwe code</a>.</span></div>` : ''}
+    ${ui.contactRemoved ? `<div class="af-tip af-warn">${iconSvg('info', 16)}<span>De codekaart van deze persoon werkt niet meer. Kent deze persoon ook jouw eigen code? Maak dan een <a href="#" data-nav="code">nieuwe code</a>.</span></div>` : ''}
     ${list.length >= 5 ? '<p class="af-note">Je hebt het maximum van 5 contacten bereikt.</p>' : f || !list.length ? `
     <div class="af-card"><h3>Contact toevoegen</h3><form data-form="contact" novalidate>
       <div class="field"><label for="c-name">Naam</label><input id="c-name" name="name" maxlength="120" value="${esc(f?.name)}" autocomplete="off"></div>
       <div class="field"><label for="c-email">E-mailadres</label><input id="c-email" name="email" type="email" maxlength="254" value="${esc(f?.email)}" autocomplete="off"></div>
       <div class="field"><label for="c-rel">Relatie <span class="af-opt">(optioneel)</span></label><input id="c-rel" name="relationship" maxlength="80" placeholder="bijv. partner, kind, executeur" value="${esc(f?.relationship)}" autocomplete="off"></div>
-      ${errorHtml()}<p class="af-note">Dit contact krijgt een e-mail met uitleg. Daarin staat geen code.</p>
+      ${errorHtml()}<p class="af-note">Dit contact krijgt een e-mail met uitleg. Daarin staat geen code. De codekaart maak je in de volgende stap.</p>
       <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>Contact opslaan</button>${list.length ? '<button type="button" class="btn btn-ghost" data-act="contact-cancel">Annuleren</button>' : ''}</div></form></div>`
     : '<p><button class="btn btn-primary" data-act="contact-new">Contact toevoegen</button></p>'}`;
 }
@@ -320,6 +359,7 @@ async function saveContact(form) {
   if (error) { ui.error = error.code === '23505' ? 'Dit e-mailadres staat er al bij.' : 'Opslaan is niet gelukt. Probeer het opnieuw.'; return app.render(); }
   state.contacts.push(data); ui.contactForm = null; app.render();
   flashToast(await invite(data.id) ? `${data.name} is toegevoegd en heeft een e-mail gekregen.` : `${data.name} is toegevoegd, maar de e-mail is niet verstuurd.`);
+  if (state.keyring && state.view === 'contacten') { ui.card = { contact: data }; window.scrollTo(0, 0); }
   app.render();
 }
 
@@ -352,7 +392,7 @@ const goals = () => [
   { key: 'gegevens', nav: 'gegevens', done: infoComplete(), window: 'Wie ik ben', label: 'Vul je naam en geboortedatum in', why: 'Zo weten we zeker dat een akte bij jou hoort.', go: 'Invullen' },
   { key: 'code', nav: 'code', done: !!state.keyring, window: 'Persoonlijke code', label: 'Maak je persoonlijke code', why: 'Dit is de sleutel van de voordeur. Daarna kun je alles veilig vastleggen.', go: 'Naar mijn code' },
   { key: 'account', nav: 'accounts', done: count('account') > 0, window: 'Accounts', label: 'Voeg je eerste account toe', why: 'Begin met je e-mail. Daar komt vaak alles binnen.', go: 'Naar accounts' },
-  { key: 'contact', nav: 'contacten', done: state.contacts.length > 0, window: 'Contacten', label: 'Kies een vertrouwd contact', why: 'Zonder contact kan niemand straks bij je gegevens.', go: 'Naar contacten' },
+  { key: 'contact', nav: 'contacten', done: state.contacts.some((c) => cardOf(c.id)), window: 'Contacten', label: state.contacts.length ? 'Geef je contact een codekaart' : 'Kies een vertrouwd contact', why: state.contacts.length ? 'Zonder kaart kan je contact straks niets openen.' : 'Zonder contact kan niemand straks bij je gegevens.', go: 'Naar contacten' },
   { key: 'instruction', nav: 'instructies', extra: true, done: count('instruction') > 0, window: 'Instructies', label: 'Schrijf op wie ze als eerste moeten bellen', why: 'In de eerste week scheelt dit je naasten het meeste zoekwerk.', go: 'Naar instructies' },
   { key: 'wish', nav: 'wensen', extra: true, done: count('wish') > 0, window: 'Wensen', label: 'Leg één wens vast', why: 'Een lied, een plek, een kledingstuk. Klein mag ook.', go: 'Naar wensen' },
   { key: 'letter', nav: 'brieven', extra: true, done: count('letter') > 0, window: 'Brieven', label: 'Schrijf een brief aan iemand', why: 'Drie zinnen zijn genoeg. Je kunt hem altijd aanpassen.', go: 'Naar brieven' },
@@ -465,7 +505,7 @@ async function migrate() {
 
 // ---------- handelingen ----------
 const twice = (id, fn) => { if (ui.confirm === id) { ui.confirm = null; return fn(); } ui.confirm = id; app.render(); };
-const editSafe = () => !ui.edit?.dirty || window.confirm('Je hebt niet-opgeslagen tekst. Toch verdergaan?');
+const editSafe = () => (ui.card?.code ? window.confirm('Deze codekaart is nog niet opgeslagen en werkt dan niet. Toch verdergaan?') : !ui.edit?.dirty || window.confirm('Je hebt niet-opgeslagen tekst. Toch verdergaan?'));
 export { editSafe };
 
 export const actions = {
@@ -474,6 +514,17 @@ export const actions = {
   'code-cancel': () => { ui.code = null; ui.error = null; app.render(); },
   'code-copy': () => navigator.clipboard.writeText(ui.code.code).then(() => flashToast('Gekopieerd. Wis je klembord als je hem hebt opgeslagen.'), () => flashToast('Kopiëren lukt niet. Schrijf de code over.')),
   'code-print': () => { document.body.classList.add('print-card'); window.print(); document.body.classList.remove('print-card'); },
+  'card-new': (el) => { ui.error = null; if (!state.keyring) { state.view = 'code'; flashToast('Maak eerst je eigen persoonlijke code.'); return app.render(); } ui.card = { contact: state.contacts.find((c) => c.id === el.dataset.id) }; app.render(); window.scrollTo(0, 0); },
+  'card-cancel': () => { ui.card = null; ui.error = null; app.render(); },
+  'card-copy': () => navigator.clipboard.writeText(ui.card.code).then(() => flashToast('Gekopieerd. Wis je klembord als je hem hebt opgeslagen.'), () => flashToast('Kopiëren lukt niet. Schrijf de code over.')),
+  'card-save': async () => {
+    const c = ui.card; ui.busy = true; ui.error = null; app.render();
+    const { data, error } = await supabase.rpc('set_contact_card', { p_contact: c.contact.id, p_version: c.version, p_wrapped: c.sealed.wrapped_key, p_kek: c.sealed.sealed_kek });
+    ui.busy = false;
+    if (error) ui.error = /STALE_KEY/.test(error.message) ? 'Je eigen code is op een ander apparaat vernieuwd. Vernieuw de pagina en maak de kaart opnieuw. Gooi deze weg.' : 'Opslaan is niet gelukt. Deze kaart werkt nog niet. Probeer het opnieuw.';
+    else { state.cards = [...state.cards.filter((x) => x.contact_id !== c.contact.id), { ...c.sealed, key_version: c.version, created_at: data }]; ui.card = null; flashToast(`De codekaart voor ${c.contact.name} is actief.`); }
+    app.render();
+  },
   lock: () => { lock(); ui.remembered = false; app.render(); },
   print: () => window.print(),
   toggle: (el) => { ui.open[el.dataset.id] = !ui.open[el.dataset.id]; ui.confirm = null; app.render(); },
@@ -493,7 +544,7 @@ export const actions = {
   'contact-delete': (el) => twice(el.dataset.id, async () => {
     const { error } = await supabase.from('trusted_contacts').delete().eq('id', el.dataset.id);
     if (error) return flashToast('Verwijderen is niet gelukt.');
-    state.contacts = state.contacts.filter((c) => c.id !== el.dataset.id); ui.contactRemoved = !!state.keyring; app.render();
+    state.contacts = state.contacts.filter((c) => c.id !== el.dataset.id); state.cards = state.cards.filter((c) => c.contact_id !== el.dataset.id); ui.contactRemoved = !!state.keyring; app.render();
   }),
   'report-cancel': async () => { const { data, error } = await supabase.rpc('cancel_my_report'); if (error || !data) return flashToast('Stoppen is niet gelukt. Mail direct naar info@afterfile.nl.', 10000); state.openReport = null; app.render(); flashToast('De melding is gestopt. Er wordt niets gedeeld.'); },
   'legacy-move': migrate,
@@ -509,6 +560,12 @@ export const actions = {
   }),
 };
 export const forms = {
+  'card-make': async (form) => {
+    const c = ui.card, input = form.code.value; ui.error = null;
+    try { const code = await cr.generateCode(); c.sealed = await cr.createCard(input, code, uid(), c.contact.id, state.keyring); c.version = state.keyring.version; c.code = code; window.scrollTo(0, 0); }
+    catch (e) { ui.error = e instanceof cr.CodeError ? e.message : 'De kaart kon niet worden gemaakt. Vernieuw de pagina en probeer het opnieuw.'; }
+    app.render();
+  },
   'code-confirm': finishCode, item: saveItem, contact: saveContact, info: saveInfo,
   unlock: async (form) => {
     const input = form.code.value, remember = form.remember.checked; ui.error = null;
@@ -523,6 +580,6 @@ export const forms = {
     if (form.word.value.trim().toUpperCase() !== 'WISSEN') return flashToast('Typ het woord WISSEN om te bevestigen.');
     const { error } = await supabase.rpc('reset_content');
     if (error) return flashToast('Wissen is niet gelukt.');
-    lock(); Object.assign(state, { keyring: null, rows: [], items: emptyData().items }); flashToast('Alles is gewist.'); app.render();
+    lock(); Object.assign(state, { keyring: null, cards: [], rows: [], items: emptyData().items }); flashToast('Alles is gewist.'); app.render();
   },
 };

@@ -3,11 +3,11 @@ import { app, callFunction, esc, iconSvg, logoMark, pageHeader, PLANS, renderSit
 
 export const FAQS = [
   { q: 'Wat is AfterFile?', a: 'Een persoonlijke plek om vast te leggen welke digitale accounts je hebt, wat je wensen zijn, wat naasten moeten regelen en wat je hun nog wilt zeggen.' },
-  { q: 'Hoe worden mijn gegevens beveiligd?', a: 'Je accounts, wensen, instructies en brieven worden in je browser versleuteld en daarna in onze database bewaard. Ze gaan alleen open met jouw persoonlijke code. Wij bewaren die code niet en kunnen de opgeslagen teksten niet lezen. Wel zichtbaar voor ons zijn je naam, geboortedatum en e-mailadres, je contacten, je abonnement en hoeveel onderdelen je hebt opgeslagen. Geen enkel systeem is volledig waterdicht.' },
-  { q: 'Wat als ik mijn persoonlijke code kwijtraak?', a: 'Ben je nog ingelogd op een apparaat waar je gegevens open staan, dan maak je daar een nieuwe code. Anders zijn je teksten niet meer te openen, ook niet door ons. Bewaar de codekaart daarom op minstens twee veilige plekken.' },
+  { q: 'Hoe worden mijn gegevens beveiligd?', a: 'Je accounts, wensen, instructies en brieven worden in je browser versleuteld en daarna in onze database bewaard. Jij opent ze met je persoonlijke code. Je vertrouwde contact heeft een eigen codekaart, die pas werkt na onze controle. Wij bewaren die codes niet en kunnen de opgeslagen teksten niet lezen. Wel zichtbaar voor ons zijn je naam, geboortedatum en e-mailadres, je contacten, je abonnement en hoeveel onderdelen je hebt opgeslagen. Geen enkel systeem is volledig waterdicht.' },
+  { q: 'Wat als ik mijn persoonlijke code kwijtraak?', a: 'Ben je nog ingelogd op een apparaat waar je gegevens open staan, dan maak je daar een nieuwe code. Anders kun jij je teksten niet meer openen, en wij ook niet. Je contact kan ze na je overlijden nog wel openen met zijn eigen codekaart. Bewaar de codekaart daarom op minstens twee veilige plekken.' },
   { q: 'Waarom kan ik geen wachtwoorden opslaan?', a: 'Bewust. Wachtwoorden, pincodes, DigiD-gegevens en crypto-herstelzinnen zijn te gevoelig om hier te bewaren. Gebruik een wachtwoordmanager en leg bij AfterFile vast welke je gebruikt en waar de noodtoegang ligt.' },
-  { q: 'Hoe krijgen mijn naasten toegang?', a: 'Een vertrouwd contact meldt het overlijden via "Voor naasten" en stuurt de akte van overlijden mee. Twee medewerkers controleren de melding. Na minimaal een week krijgt het contact een link. Samen met jouw persoonlijke code gaan de gegevens open. Zorg dus dat je contact weet waar de codekaart ligt.' },
-  { q: 'Wat als iemand ten onrechte een overlijden meldt?', a: 'Je krijgt direct en daarna om de dag een waarschuwing per e-mail. Log in en stop de melding met één klik. Zonder jouw persoonlijke code kan de melder bovendien niets lezen.' },
+  { q: 'Hoe krijgen mijn naasten toegang?', a: 'Een vertrouwd contact meldt het overlijden via "Voor naasten" en stuurt de akte van overlijden mee. Twee medewerkers controleren de melding. Na minimaal een week krijgt het contact een link. Samen met de codekaart die jij aan je contact hebt gegeven, gaan de gegevens open. Die kaart heeft een eigen code en werkt alleen met onze link.' },
+  { q: 'Wat als iemand ten onrechte een overlijden meldt?', a: 'Je krijgt direct en daarna om de dag een waarschuwing per e-mail. Log in en stop de melding met één klik. Zonder link van ons kan de melder bovendien niets lezen, ook niet met een codekaart.' },
   { q: 'Kan ik op elk moment opzeggen?', a: 'Ja. Je kunt je abonnement op elk moment stopzetten.' },
   { q: 'Welke betaalmethoden worden ondersteund?', a: 'We ondersteunen iDEAL, Visa en Mastercard.' },
   { q: 'Worden mijn gegevens verkocht of gebruikt voor advertenties?', a: 'Nee. We verkopen je gegevens niet en gebruiken ze niet voor advertenties.' },
@@ -35,7 +35,7 @@ export function renderPrivacy() {
     <div class="af-table-wrap"><table class="af-table">
       <thead><tr><th>Gegeven</th><th>Bewaren we dit?</th><th>Kunnen wij het lezen?</th></tr></thead><tbody>
       ${row('Accounts, wensen, instructies, brieven', 'Ja, versleuteld in onze database', 'Nee')}
-      ${row('Je persoonlijke code', 'Nee', 'Nee')}
+      ${row('Je persoonlijke code en de codes van je contacten', 'Nee', 'Nee')}
       ${row('Naam, geboortedatum, e-mailadres', 'Ja', 'Ja, nodig om een akte te controleren')}
       ${row('Naam en e-mailadres van contacten', 'Ja', 'Ja, nodig om contact op te nemen')}
       ${row('Akte van overlijden', 'Tot 30 dagen na de beslissing', 'Ja, alleen voor controle')}

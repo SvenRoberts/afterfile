@@ -9,13 +9,13 @@ export const PLANS = [{
 }];
 
 // Alles in het geheugen. Leesbare inhoud wordt nooit in localStorage of de database gezet.
-export const emptyData = () => ({ account: null, personalInfo: { fullName: '', birthDate: '' }, contacts: [], keyring: null, rows: [], items: [], openReport: null, legacy: null });
+export const emptyData = () => ({ account: null, personalInfo: { fullName: '', birthDate: '' }, contacts: [], cards: [], keyring: null, rows: [], items: [], openReport: null, legacy: null });
 export const state = { view: 'landing', key: null, loaded: false, ...emptyData() };
 export const ui = {
   openFaqIndex: null, selectedPlanKey: 'compleet', billingPeriod: 'year', signupEmailError: null, signupSubmitting: false, signupDraftEmail: '', signupDraftName: '', signupDraftRef: '',
   accountMenuOpen: false, checkoutRedirecting: false, checkoutSuccess: false, partnerFormSent: false, partnerFormError: null, cancelConfirming: false, billingPeriodSwitching: false,
   loginEmailSent: null, loginEmailError: null, loginSubmitting: false, inviteFriendEmail: '', inviteFriendSubmitting: false, inviteFriendSent: false, inviteFriendError: null,
-  edit: null, error: null, busy: false, code: null, confirm: null, contactForm: null, report: {}, open: {}, admin: {}, migrate: null,
+  edit: null, error: null, busy: false, code: null, confirm: null, contactForm: null, card: null, report: {}, open: {}, admin: {}, migrate: null,
 };
 export const app = { render() {}, navigate() {}, reload() {} }; // gevuld door app.js
 

@@ -15,7 +15,7 @@ export function renderReport() {
   const r = ui.report;
   if (r.done) return wrap(`${pageHeader({ kicker: 'Voor naasten', title: 'Je melding is ontvangen.' })}<div class="af-card">
     <p>Twee medewerkers controleren de melding en de akte. De gegevens kunnen op zijn vroegst op <strong>${esc(formatDate(new Date(r.done)))}</strong> beschikbaar komen. Je krijgt dan een e-mail.</p>
-    <p>Zoek intussen de codekaart op. Die heb je nodig om de gegevens te lezen. AfterFile heeft de code niet.</p></div>`);
+    <p>Zoek intussen je codekaart op. Die kreeg je van de overledene. Je hebt hem straks nodig om de gegevens te lezen. AfterFile heeft de code niet.</p></div>`);
   if (r.token && r.people) return wrap(`${pageHeader({ kicker: 'Voor naasten', title: 'Overlijden melden.', sub: 'We leven met je mee. Dit duurt ongeveer drie minuten.' })}
     ${r.people.length ? `<div class="af-card"><form data-form="report-submit" novalidate>
       <div class="field"><label for="r-who">Wie is er overleden?</label><select id="r-who" name="contact_id">${r.people.length > 1 ? '<option value="">Kies een naam</option>' : ''}${r.people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>
@@ -29,7 +29,7 @@ export function renderReport() {
     <div class="af-card">${r.sent ? `<h3>Kijk in je e-mail</h3><p>Is ${esc(r.sent)} bij ons bekend als vertrouwd contact, dan ontvang je binnen enkele minuten een link. Kijk ook bij ongewenste e-mail.</p>` : `
     <form data-form="report-start" novalidate><div class="field"><label for="r-mail">Jouw e-mailadres</label><input id="r-mail" name="email" type="email" autocomplete="email" placeholder="naam@voorbeeld.nl"></div>
     <p class="af-note">Gebruik het adres waarop je bent uitgenodigd. We sturen je een link om verder te gaan.</p>${err(r)}<button class="btn btn-primary" ${r.busy ? 'disabled' : ''}>Stuur mij de link</button></form>`}</div>
-    <div class="af-card"><h3>Zo gaat het verder</h3><ol class="af-list"><li>Je stuurt de akte van overlijden mee.</li><li>Twee medewerkers controleren de melding.</li><li>Na minimaal een week krijg je een link.</li><li>Met de persoonlijke code van de codekaart open je de gegevens.</li></ol></div>`);
+    <div class="af-card"><h3>Zo gaat het verder</h3><ol class="af-list"><li>Je stuurt de akte van overlijden mee.</li><li>Twee medewerkers controleren de melding.</li><li>Na minimaal een week krijg je een link.</li><li>Met die link en de code op jouw codekaart open je de gegevens.</li></ol><p class="af-note">De kaart is de sleutel, de link laat je binnen. Zo kan niemand met alleen een gevonden kaart iets lezen. Je hebt de kaart van je naaste gekregen. Vind je hem niet, dan werkt ook diens eigen codekaart.</p></div>`);
 }
 export async function openReportLink(token) {
   ui.report = { token }; app.render();
@@ -44,10 +44,10 @@ export function renderOpen() {
   if (o.items) return wrap(`<div class="af-noprint">${pageHeader({ kicker: 'Voor naasten', title: `De gegevens van ${esc(o.name)}.`, sub: 'Bewaar of print wat je nodig hebt. De link werkt 90 dagen.' })}
     <p><button class="btn btn-primary" data-act="print">Printen of als PDF bewaren</button></p></div><div class="af-card">${overviewHtml(o.items) || '<p>Er zijn geen gegevens vastgelegd.</p>'}</div>`);
   if (o.sealed) return wrap(`${pageHeader({ kicker: 'Voor naasten', title: `De gegevens van ${esc(o.name)}.` })}<div class="af-card af-narrow">${o.sealed.keyring ? `
-    <form data-form="open-code" novalidate><div class="field"><label for="o-code">Persoonlijke code van de codekaart</label>
+    <form data-form="open-code" novalidate><div class="field"><label for="o-code">Code van je codekaart</label>
       <input id="o-code" name="code" class="af-code-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
       <div class="field-hint">De code blijft op dit apparaat. AfterFile vraagt er nooit om.</div></div>${err(o)}<button class="btn btn-primary">Openen</button></form>
-      <p class="af-note">Geen code? Kijk bij persoonlijke papieren, in een kluis of vraag het de notaris. Wij kunnen de code niet herstellen.</p>` : '<p>Er zijn geen gegevens vastgelegd.</p>'}</div>`);
+      <p class="af-note">Kaart kwijt? Met de kaart van een ander vertrouwd contact lukt het ook, of met de eigen codekaart van ${esc(o.name)}. Kijk bij persoonlijke papieren, in een kluis of vraag het de notaris. Wij kunnen de code niet herstellen.</p>` : '<p>Er zijn geen gegevens vastgelegd.</p>'}</div>`);
   return wrap(`<div class="af-card">${o.error ? `${err(o)}<p>Mail info@afterfile.nl voor een nieuwe link.</p>` : '<p>Even laden…</p>'}</div>`);
 }
 export async function openReleaseLink(token) {
@@ -149,7 +149,7 @@ export const forms = {
   'open-code': async (form) => {
     const o = ui.report, s = o.sealed; o.error = null;
     try {
-      const key = await cr.openKeyring(form.code.value, s.account_id, s.keyring);
+      const key = await cr.openWithAnyCode(form.code.value, s.account_id, s.cards, s.keyring);
       o.items = await Promise.all(s.items.map(async (i) => { try { return { ...i, data: await cr.decryptItem(key, s.account_id, i) }; } catch { return { ...i, data: null }; } }));
     } catch (e) { o.error = e instanceof cr.CodeError ? e.message : 'Openen is niet gelukt.'; }
     app.render();

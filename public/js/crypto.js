@@ -46,6 +46,11 @@ export async function normalizeCode(input) {
   return s;
 }
 
+// Deze sleutel uit de code van een contact is een ander slot dan dat van de persoonlijke code.
+async function cardKek(code, salt) {
+  const material = await crypto.subtle.importKey('raw', te.encode(await normalizeCode(code)), 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: te.encode('afterfile/v2/card') }, material, 256));
+}
 async function keyFromCode(code, salt) {
   const material = await crypto.subtle.importKey('raw', te.encode(await normalizeCode(code)), 'HKDF', false, ['deriveKey']);
   // HKDF volstaat: de code is willekeurig en 130 bits sterk, dus niet te raden zoals een zelfgekozen wachtwoord.
@@ -70,23 +75,62 @@ async function unseal(key, buf, additionalData) {
 
 const importContentKey = (raw) => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 
+// ---- codekaarten van contacten: hetzelfde slot op de inhoud, maar met een eigen code per contact ----
+const cardAad = (what, accountId, contactId, version) => te.encode(`af2|${what}|${accountId}|${contactId}|${version}`);
+async function sealCard(raw, contentKey, kek, salt, accountId, contactId, version) {
+  return { contact_id: contactId, wrapped_key: `af2c.${salt}.${toB64(await seal(await importContentKey(kek), raw, cardAad('card', accountId, contactId, version)))}`,
+    sealed_kek: toB64(await seal(contentKey, kek, cardAad('kek', accountId, contactId, version))) };
+}
+// Maken kan alleen met de persoonlijke code: een open scherm is niet genoeg om iemand toegang te geven.
+export async function createCard(personalCode, cardCode, accountId, contactId, keyring) {
+  const raw = await openRaw(personalCode, accountId, keyring), salt = crypto.getRandomValues(new Uint8Array(16));
+  const kek = await cardKek(cardCode, salt);
+  const card = await sealCard(raw, await importContentKey(raw), kek, toB64(salt), accountId, contactId, keyring.version);
+  raw.fill(0); kek.fill(0);
+  return card;
+}
+// Opent met de kaart van een contact. Past geen kaart, dan proberen we de persoonlijke code zelf.
+export async function openWithAnyCode(code, accountId, cards, keyring) {
+  await normalizeCode(code);
+  for (const c of cards ?? []) {
+    const [v, salt, sealed] = String(c.wrapped_key).split('.');
+    if (v !== 'af2c') continue;
+    let raw;
+    try { raw = await unseal(await importContentKey(await cardKek(code, fromB64(salt))), fromB64(sealed), cardAad('card', accountId, c.contact_id, c.key_version)); } catch { continue; }
+    const key = await importContentKey(raw);
+    raw.fill(0);
+    return key;
+  }
+  try { return await openKeyring(code, accountId, keyring); }
+  catch (e) { throw e instanceof CodeError ? new CodeError('Deze code past niet bij deze gegevens, of de kaart is vervangen door een nieuwe.') : e; }
+}
+
 // Maakt een nieuwe inhoudssleutel, ingepakt met de code. De sleutel zelf is niet uitleesbaar.
-export async function createKeyring(code, accountId, version) {
+// Bij een nieuwe code gaan de bestaande kaarten van contacten mee, zodat die blijven werken.
+export async function createKeyring(code, accountId, version, old = { cards: [] }) {
   const raw = crypto.getRandomValues(new Uint8Array(32));
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const sealed = await seal(await keyFromCode(code, salt), raw, wrapAad(accountId, version));
   const key = await importContentKey(raw);
+  const cards = [];
+  for (const c of old.cards) {
+    const kek = await unseal(old.key, fromB64(c.sealed_kek), cardAad('kek', accountId, c.contact_id, c.key_version));
+    cards.push(await sealCard(raw, key, kek, c.wrapped_key.split('.')[1], accountId, c.contact_id, version));
+    kek.fill(0);
+  }
   raw.fill(0);
-  return { key, wrapped: `af2.${toB64(salt)}.${toB64(sealed)}` };
+  return { key, wrapped: `af2.${toB64(salt)}.${toB64(sealed)}`, cards };
 }
 
-export async function openKeyring(code, accountId, keyring) {
+async function openRaw(code, accountId, keyring) {
   const [v, salt, sealed] = String(keyring.wrapped_key).split('.');
   if (v !== 'af2') throw new Error('Onbekende versleutelingsversie.');
   const wrapKey = await keyFromCode(code, fromB64(salt));
-  let raw;
-  try { raw = await unseal(wrapKey, fromB64(sealed), wrapAad(accountId, keyring.version)); }
+  try { return await unseal(wrapKey, fromB64(sealed), wrapAad(accountId, keyring.version)); }
   catch { throw new CodeError('Deze code hoort niet bij dit account, of is vervangen door een nieuwe.'); }
+}
+export async function openKeyring(code, accountId, keyring) {
+  const raw = await openRaw(code, accountId, keyring);
   const key = await importContentKey(raw);
   raw.fill(0);
   return key;

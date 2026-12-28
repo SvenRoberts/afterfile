@@ -46,3 +46,4 @@
 }
 p.field-error, .af-card p.field-error { color: #B3372F; font-size: 14px; font-weight: 600; margin: 0 0 14px; }
 .af-card p.af-note { margin: 14px 0; }
+.af-cardstate { display: flex; align-items: center; gap: 7px; font-size: 14px; color: #8A4B00; } .af-cardstate.ok { color: #1B6B45; }
