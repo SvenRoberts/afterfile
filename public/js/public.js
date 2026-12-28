@@ -1,5 +1,5 @@
 // Openbare pagina's: landing, inloggen, aanmelden, partners, veelgestelde vragen en privacy.
-import { app, esc, iconSvg, logoMark, pageHeader, PLANS, renderSiteFooter, state, SUPABASE_KEY, SUPABASE_URL, ui } from './core.js';
+import { app, callFunction, esc, iconSvg, logoMark, pageHeader, PLANS, renderSiteFooter, state, SUPABASE_KEY, SUPABASE_URL, ui } from './core.js';
 
 export const FAQS = [
   { q: 'Wat is AfterFile?', a: 'Een persoonlijke plek om vast te leggen welke digitale accounts je hebt, wat je wensen zijn, wat naasten moeten regelen en wat je hun nog wilt zeggen.' },
@@ -328,7 +328,6 @@ export function wirePublic() {
       return;
     }
     const name = (fd.get('name') || '').trim() || email.split('@')[0];
-    const planKey = ui.selectedPlanKey || 'compleet';
     ui.signupEmailError = null;
     ui.signupSubmitting = true;
     app.render();
@@ -339,24 +338,13 @@ export function wirePublic() {
       const refInput = (document.getElementById('su-ref')?.value || '').trim().toUpperCase();
       const referredBy = refInput || localStorage.getItem('af_ref') || '';
       if (referredBy) localStorage.setItem('af_ref', referredBy);
-      const res = await fetch(
-        `${SUPABASE_URL}/functions/v1/create-checkout-session`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': SUPABASE_KEY,
-          },
-          body: JSON.stringify({ email, name, plan: planKey, billingPeriod: ui.billingPeriod || 'year', referredBy }),
-        },
-      );
-      const data = await res.json();
-      if (!res.ok || !data.url) throw new Error(data.error || 'Geen betaallink ontvangen');
+      const { ok, data } = await callFunction('create-checkout-session', { email, name, billingPeriod: ui.billingPeriod || 'year', referredBy });
+      if (!ok || !data.url) throw new Error(data?.error || 'server');
       window.location.href = data.url;
       // geen render nodig, we redirecten
     } catch (e) {
       ui.signupSubmitting = false;
-      ui.signupEmailError = 'Betaalpagina kon niet worden geopend: ' + (e && e.message ? e.message : 'onbekende fout');
+      ui.signupEmailError = { active: 'Voor dit e-mailadres loopt al een abonnement. Klik bovenaan op Home en daarna op Inloggen.', email: 'Vul een geldig e-mailadres in.', rate: 'Te veel pogingen. Probeer het over een uur opnieuw.' }[e.message] || 'De betaalpagina kon niet worden geopend. Probeer het later opnieuw.';
       app.render();
     }
   });
