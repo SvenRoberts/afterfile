@@ -24,8 +24,8 @@ export function renderLanding() {
   const features = PLANS[0].features.map((f) => `<li>${iconSvg('check', 16)}<span>${esc(f)}</span></li>`).join('');
   const steps = [
     ['Een contact meldt het', 'Alleen iemand die jij hebt aangewezen kan een melding doen, met de akte van overlijden.'],
-    ['Twee mensen controleren', 'Twee medewerkers bekijken de akte, los van elkaar. Jij krijgt intussen waarschuwingen.'],
-    ['Dertig dagen wachttijd', 'Klopt het niet? Dan stop jij de melding met één klik en wordt er niets gedeeld.'],
+    ['Twee mensen controleren', 'Twee medewerkers bekijken de akte, los van elkaar. Jij krijgt om de dag een waarschuwing.'],
+    ['Een week wachttijd', 'Klopt het niet? Dan stop jij de melding met één klik en wordt er niets gedeeld.'],
     ['Jouw code opent alles', 'Je contact krijgt een link. Met de codekaart die jij hebt achtergelaten, gaat het open.'],
   ];
   return `
@@ -41,7 +41,7 @@ export function renderLanding() {
         <div class="lp-pitch">
           <h1>Weten zij straks waar alles is?</h1>
           <p>Leg vast welke accounts je hebt, wat je wensen zijn en wat je nog wilt zeggen. Voor de mensen die je vertrouwt.</p>
-          <div class="lp-cta"><button class="btn btn-primary btn-lg" data-nav="signup">Aan de slag</button><span>€3,95 per maand of €39,95 per jaar. Elk moment opzegbaar.</span></div>
+          <div class="lp-cta"><button class="btn btn-primary btn-lg" data-nav="signup">Aan de slag</button></div>
         </div>
         <div class="lp-night" role="group" aria-label="Wat weten je naasten vandaag al?">
           <p class="lp-verdict" id="lp-verdict" aria-live="polite">${verdict()}</p>
@@ -61,7 +61,7 @@ export function renderLanding() {
           <div><label for="lock-in">Typ een zin</label><textarea id="lock-in" rows="4" maxlength="160" spellcheck="false">Lieve Anna, de sleutel ligt onder de tweede plank.</textarea></div>
           <div><span class="lock-label">Dit is wat wij ontvangen</span><output id="lock-out" for="lock-in"></output></div>
         </div>
-        <p>Je accounts, wensen, instructies en brieven gaan op slot op je eigen apparaat. Alleen jouw persoonlijke code opent ze. Wij bewaren die code niet en kunnen hem dus ook niet herstellen. Wat je hier typt, blijft in je browser.</p>
+        <p>Je accounts, wensen, instructies en brieven gaan op slot voordat ze je apparaat verlaten. Daarna bewaren wij ze, zodat je er overal bij kunt. Alleen jouw persoonlijke code opent ze. Wij bewaren die code niet en kunnen hem dus ook niet herstellen. Wat je hier typt, blijft in je browser.</p>
       </div></section>
 
       <section class="lp-sec"><div class="lp-wrap">

@@ -3,11 +3,11 @@ import { app, callFunction, esc, iconSvg, logoMark, pageHeader, PLANS, renderSit
 
 export const FAQS = [
   { q: 'Wat is AfterFile?', a: 'Een persoonlijke plek om vast te leggen welke digitale accounts je hebt, wat je wensen zijn, wat naasten moeten regelen en wat je hun nog wilt zeggen.' },
-  { q: 'Hoe worden mijn gegevens beveiligd?', a: 'Je accounts, wensen, instructies en brieven worden in je browser versleuteld met een sleutel die alleen met jouw persoonlijke code opengaat. Wij bewaren die code niet en kunnen de opgeslagen teksten niet lezen. Wel zichtbaar voor ons zijn je naam, geboortedatum en e-mailadres, je contacten, je abonnement en hoeveel onderdelen je hebt opgeslagen. Geen enkel systeem is volledig waterdicht.' },
+  { q: 'Hoe worden mijn gegevens beveiligd?', a: 'Je accounts, wensen, instructies en brieven worden in je browser versleuteld en daarna in onze database bewaard. Ze gaan alleen open met jouw persoonlijke code. Wij bewaren die code niet en kunnen de opgeslagen teksten niet lezen. Wel zichtbaar voor ons zijn je naam, geboortedatum en e-mailadres, je contacten, je abonnement en hoeveel onderdelen je hebt opgeslagen. Geen enkel systeem is volledig waterdicht.' },
   { q: 'Wat als ik mijn persoonlijke code kwijtraak?', a: 'Ben je nog ingelogd op een apparaat waar je gegevens open staan, dan maak je daar een nieuwe code. Anders zijn je teksten niet meer te openen, ook niet door ons. Bewaar de codekaart daarom op minstens twee veilige plekken.' },
   { q: 'Waarom kan ik geen wachtwoorden opslaan?', a: 'Bewust. Wachtwoorden, pincodes, DigiD-gegevens en crypto-herstelzinnen zijn te gevoelig om hier te bewaren. Gebruik een wachtwoordmanager en leg bij AfterFile vast welke je gebruikt en waar de noodtoegang ligt.' },
-  { q: 'Hoe krijgen mijn naasten toegang?', a: 'Een vertrouwd contact meldt het overlijden via "Voor naasten" en stuurt de akte van overlijden mee. Twee medewerkers controleren de melding. Na minimaal 30 dagen krijgt het contact een link. Samen met jouw persoonlijke code gaan de gegevens open. Zorg dus dat je contact weet waar de codekaart ligt.' },
-  { q: 'Wat als iemand ten onrechte een overlijden meldt?', a: 'Je krijgt direct en daarna wekelijks een waarschuwing per e-mail. Log in en stop de melding met één klik. Zonder jouw persoonlijke code kan de melder bovendien niets lezen.' },
+  { q: 'Hoe krijgen mijn naasten toegang?', a: 'Een vertrouwd contact meldt het overlijden via "Voor naasten" en stuurt de akte van overlijden mee. Twee medewerkers controleren de melding. Na minimaal een week krijgt het contact een link. Samen met jouw persoonlijke code gaan de gegevens open. Zorg dus dat je contact weet waar de codekaart ligt.' },
+  { q: 'Wat als iemand ten onrechte een overlijden meldt?', a: 'Je krijgt direct en daarna om de dag een waarschuwing per e-mail. Log in en stop de melding met één klik. Zonder jouw persoonlijke code kan de melder bovendien niets lezen.' },
   { q: 'Kan ik op elk moment opzeggen?', a: 'Ja. Je kunt je abonnement op elk moment stopzetten.' },
   { q: 'Welke betaalmethoden worden ondersteund?', a: 'We ondersteunen iDEAL, Visa en Mastercard.' },
   { q: 'Worden mijn gegevens verkocht of gebruikt voor advertenties?', a: 'Nee. We verkopen je gegevens niet en gebruiken ze niet voor advertenties.' },
@@ -34,7 +34,7 @@ export function renderPrivacy() {
   const body = `${pageHeader({ kicker: 'Privacy en beveiliging', title: 'Wat we bewaren, en wat niet.' })}
     <div class="af-table-wrap"><table class="af-table">
       <thead><tr><th>Gegeven</th><th>Bewaren we dit?</th><th>Kunnen wij het lezen?</th></tr></thead><tbody>
-      ${row('Accounts, wensen, instructies, brieven', 'Ja, versleuteld op jouw apparaat', 'Nee')}
+      ${row('Accounts, wensen, instructies, brieven', 'Ja, versleuteld in onze database', 'Nee')}
       ${row('Je persoonlijke code', 'Nee', 'Nee')}
       ${row('Naam, geboortedatum, e-mailadres', 'Ja', 'Ja, nodig om een akte te controleren')}
       ${row('Naam en e-mailadres van contacten', 'Ja', 'Ja, nodig om contact op te nemen')}
@@ -101,6 +101,37 @@ export function renderCheckoutSuccess() {
   `;
 }
 
+
+export function renderWithdraw() {
+  const w = ui.withdraw || {};
+  const inner = w.done ? `<div class="af-card"><h3>Je verzoek is ontvangen</h3><p>Ontvangen op <strong>${esc(w.done.at)}</strong>, kenmerk <strong>${esc(w.done.ref)}</strong>.</p>
+      <p>${w.done.sent ? `We hebben een bevestiging gestuurd naar ${esc(w.email)}.` : 'De bevestiging per e-mail is niet gelukt. Maak een schermafbeelding van deze pagina. Je verzoek is wel vastgelegd.'}</p>
+      <p>Is je aankoop hooguit 14 dagen oud, dan stoppen we het abonnement en krijg je het hele bedrag binnen 14 dagen terug.</p></div>`
+    : `<div class="af-card af-narrow"><form data-form="withdraw" novalidate>
+      ${w.check ? `<p>Je maakt de aankoop van je AfterFile-abonnement ongedaan voor:</p><p><strong>${esc(w.name)}</strong><br>${esc(w.email)}</p>`
+      : `<div class="field"><label for="w-name">Je naam</label><input id="w-name" name="name" maxlength="120" autocomplete="name" value="${esc(w.name)}"></div>
+      <div class="field"><label for="w-mail">E-mailadres van je abonnement</label><input id="w-mail" name="email" type="email" maxlength="254" autocomplete="email" value="${esc(w.email)}"></div>`}
+      ${w.error ? `<p class="field-error" role="alert">${esc(w.error)}</p>` : ''}
+      <div class="af-row"><button class="btn btn-primary" ${w.busy ? 'disabled' : ''}>${w.busy ? 'Bezig…' : w.check ? 'Ja, maak mijn aankoop ongedaan' : 'Verder'}</button>${w.check ? '<button type="button" class="btn btn-ghost" data-act="withdraw-back">Terug</button>' : ''}</div></form></div>
+      <p class="af-note">Je hoeft geen reden te geven en niet in te loggen. Is je aankoop ouder dan 14 dagen? Zeg dan op in je account bij "Mijn abonnement". Dit verwijdert je opgeslagen gegevens niet.</p>`;
+  return `${publicNav()}<main class="page"><div class="container af-public">${pageHeader({ kicker: 'Bedenktijd', title: 'Aankoop ongedaan maken.', sub: 'Binnen 14 dagen na je aankoop krijg je het hele bedrag terug.' })}${inner}</div></main>${renderSiteFooter()}`;
+}
+export const actions = { 'withdraw-back': () => { ui.withdraw = { ...ui.withdraw, check: false, error: null }; app.render(); } };
+export const forms = {
+  withdraw: async (form) => {
+    const w = ui.withdraw || {};
+    if (!w.check) {
+      const name = form.elements.name.value.trim(), email = form.email.value.trim();
+      const ok = name && /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(email);
+      ui.withdraw = { name, email, check: !!ok, error: ok ? null : 'Vul je naam en een geldig e-mailadres in.' }; return app.render();
+    }
+    if (w.busy) return;
+    ui.withdraw = { ...w, busy: true, error: null }; app.render();
+    const res = await callFunction('withdraw', { name: w.name, email: w.email });
+    ui.withdraw = res.ok ? { email: w.email, done: res.data } : { ...w, busy: false, error: res.data?.error === 'rate' ? 'Er zijn te veel pogingen gedaan. Mail naar info@afterfile.nl, dan regelen we het.' : 'Versturen is niet gelukt. Probeer het opnieuw of mail naar info@afterfile.nl.' };
+    app.render();
+  },
+};
 
 export function renderSignup() {
   const planKey = ui.selectedPlanKey || 'compleet';
@@ -205,14 +236,15 @@ export function renderSignup() {
                 <h4>Over je abonnement</h4>
                 <ul>
                   <li>Je kunt je abonnement op elk moment stopzetten via je dashboard.</li>
-                  <li>Niet tevreden? Binnen 30 dagen na aankoop krijg je het volledige bedrag terug.</li>
+                  <li>Je hebt 14 dagen bedenktijd. Maak je aankoop ongedaan via de link onderaan elke pagina.</li>
+                  <li>Niet tevreden? Binnen 30 dagen na je eerste aankoop krijg je het volledige bedrag terug.</li>
                 </ul>
               </div>
 
               <div class="summary-divider"></div>
 
               <div style="background:rgba(47,93,217,.05);border:1px solid rgba(47,93,217,.14);border-radius:7px;padding:10px 13px;font-size:12px;color:#2F5DD9;line-height:1.5;">
-                ${iconSvg('check', 13)} <strong>Bespaar extra via referrals.</strong> Nodig een vriend uit met jouw persoonlijke code en ontvang 5% korting per actief lid, tot 100%.
+                ${iconSvg('check', 13)} <strong>Bespaar extra via referrals.</strong> Nodig een vriend uit met jouw persoonlijke code en ontvang 5% korting, en 5% extra bij elke 5 vrienden.
               </div>
 
               <div class="summary-divider"></div>

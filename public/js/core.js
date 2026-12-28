@@ -141,9 +141,11 @@ export function renderSiteFooter() {
         <span class="site-footer-divider">·</span>
         <a href="#" data-nav="privacy">Privacy en beveiliging</a>
         <span class="site-footer-divider">·</span>
+        <a href="#" data-nav="herroepen">Aankoop ongedaan maken</a>
+        <span class="site-footer-divider">·</span>
         <a href="mailto:info@afterfile.nl">info@afterfile.nl</a>
       </nav>
-      <span class="site-footer-copy">© ${new Date().getFullYear()} AfterFile</span>
+      <span class="site-footer-copy">AfterFile is een handelsnaam van Boxfi<br>Pythagorasstraat 2, 6446 BC Brunssum<br>KVK 99074508 · Btw-id NL005370633B58</span>
     </div>
   </footer>`;
 }

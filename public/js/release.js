@@ -29,7 +29,7 @@ export function renderReport() {
     <div class="af-card">${r.sent ? `<h3>Kijk in je e-mail</h3><p>Is ${esc(r.sent)} bij ons bekend als vertrouwd contact, dan ontvang je binnen enkele minuten een link. Kijk ook bij ongewenste e-mail.</p>` : `
     <form data-form="report-start" novalidate><div class="field"><label for="r-mail">Jouw e-mailadres</label><input id="r-mail" name="email" type="email" autocomplete="email" placeholder="naam@voorbeeld.nl"></div>
     <p class="af-note">Gebruik het adres waarop je bent uitgenodigd. We sturen je een link om verder te gaan.</p>${err(r)}<button class="btn btn-primary" ${r.busy ? 'disabled' : ''}>Stuur mij de link</button></form>`}</div>
-    <div class="af-card"><h3>Zo gaat het verder</h3><ol class="af-list"><li>Je stuurt de akte van overlijden mee.</li><li>Twee medewerkers controleren de melding.</li><li>Na minimaal 30 dagen krijg je een link.</li><li>Met de persoonlijke code van de codekaart open je de gegevens.</li></ol></div>`);
+    <div class="af-card"><h3>Zo gaat het verder</h3><ol class="af-list"><li>Je stuurt de akte van overlijden mee.</li><li>Twee medewerkers controleren de melding.</li><li>Na minimaal een week krijg je een link.</li><li>Met de persoonlijke code van de codekaart open je de gegevens.</li></ol></div>`);
 }
 export async function openReportLink(token) {
   ui.report = { token }; app.render();

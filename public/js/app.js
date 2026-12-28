@@ -6,9 +6,9 @@ import * as sub from './subscription.js';
 import * as content from './content.js';
 import * as release from './release.js';
 
-const actions = { ...content.actions, ...release.actions };
-const forms = { ...content.forms, ...release.forms };
-const PUBLIC = { landing: renderLanding, login: pub.renderLogin, signup: pub.renderSignup, partner: pub.renderPartner, privacy: pub.renderPrivacy, melden: release.renderReport, openen: release.renderOpen };
+const actions = { ...pub.actions, ...content.actions, ...release.actions };
+const forms = { ...pub.forms, ...content.forms, ...release.forms };
+const PUBLIC = { landing: renderLanding, login: pub.renderLogin, signup: pub.renderSignup, partner: pub.renderPartner, privacy: pub.renderPrivacy, melden: release.renderReport, openen: release.renderOpen, herroepen: pub.renderWithdraw };
 const PRIVATE = {
   dashboard: content.renderDashboard, gegevens: content.renderPersonalInfo, contacten: content.renderContacts, code: content.renderCodePage, overzicht: content.renderOverview,
   faq: pub.renderFaqPage, privacy: pub.renderPrivacy, subscription: sub.renderSubscription, invite: sub.renderInvite, admin: release.renderAdmin,
@@ -36,7 +36,7 @@ function shell(body) {
 
 app.render = () => {
   const root = document.getElementById('app');
-  const special = ['melden', 'openen'].includes(state.view);
+  const special = ['melden', 'openen', 'herroepen'].includes(state.view);
   let html;
   if (!state.account || special) html = ui.checkoutSuccess && !special ? pub.renderCheckoutSuccess() : (PUBLIC[state.view] || PUBLIC.landing)();
   else if (!state.loaded) html = shell(ui.loadError ? `${pageHeader({ kicker: 'Storing', title: 'Je gegevens laden niet.' })}<p>Controleer je internet. Er is niets verwijderd.</p><button class="btn btn-primary" data-action="retry">Opnieuw proberen</button>` : '<p>Even laden…</p>');
@@ -50,6 +50,7 @@ app.navigate = (view) => {
   Object.assign(ui, { edit: null, error: null, confirm: null, code: null, contactForm: null, contactRemoved: false, accountMenuOpen: false, open: {}, checkoutSuccess: false });
   if (view === 'admin') ui.admin = {};
   if (view === 'melden') ui.report = {};
+  if (view === 'herroepen') ui.withdraw = {};
   if (view === 'login') Object.assign(ui, { loginEmailSent: null, loginEmailError: null });
   state.view = view; app.render(); window.scrollTo(0, 0);
 };
