@@ -82,7 +82,7 @@ document.addEventListener('input', (e) => { // bewaar wat je typt, ook als het s
   if (ui.edit && e.target.closest('[data-form="item"]')) { ui.edit.data[e.target.name] = e.target.value; ui.edit.dirty = true; }
   content.touchIdle();
 });
-window.addEventListener('beforeunload', (e) => { if (ui.edit?.dirty || ui.code || ui.card?.code) e.preventDefault(); });
+window.addEventListener('beforeunload', (e) => { if (ui.edit?.dirty || ui.code || (ui.card?.code && !ui.card.saved)) e.preventDefault(); });
 
 // ---------- sessie ----------
 async function startSession(user) {

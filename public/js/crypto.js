@@ -73,7 +73,8 @@ async function unseal(key, buf, additionalData) {
   return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.subarray(0, 12), additionalData }, key, buf.subarray(12)));
 }
 
-const importContentKey = (raw) => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+// 'own': de sleutel van de accounthouder zelf. Die mag de app inpakken voor een codekaart, zonder opnieuw om de code te vragen.
+const importContentKey = (raw, own = false) => crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, own, ['encrypt', 'decrypt']);
 
 // ---- codekaarten van contacten: hetzelfde slot op de inhoud, maar met een eigen code per contact ----
 const cardAad = (what, accountId, contactId, version) => te.encode(`af2|${what}|${accountId}|${contactId}|${version}`);
@@ -81,11 +82,12 @@ async function sealCard(raw, contentKey, kek, salt, accountId, contactId, versio
   return { contact_id: contactId, wrapped_key: `af2c.${salt}.${toB64(await seal(await importContentKey(kek), raw, cardAad('card', accountId, contactId, version)))}`,
     sealed_kek: toB64(await seal(contentKey, kek, cardAad('kek', accountId, contactId, version))) };
 }
-// Maken kan alleen met de persoonlijke code: een open scherm is niet genoeg om iemand toegang te geven.
-export async function createCard(personalCode, cardCode, accountId, contactId, keyring) {
-  const raw = await openRaw(personalCode, accountId, keyring), salt = crypto.getRandomValues(new Uint8Array(16));
+// Kan zodra de gegevens open staan. Op apparaten van vóór de codekaarten is de onthouden sleutel nog niet in te pakken (canMakeCard).
+export const canMakeCard = (key) => !!key?.extractable;
+export async function createCard(key, cardCode, accountId, contactId, version) {
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', key)), salt = crypto.getRandomValues(new Uint8Array(16));
   const kek = await cardKek(cardCode, salt);
-  const card = await sealCard(raw, await importContentKey(raw), kek, toB64(salt), accountId, contactId, keyring.version);
+  const card = await sealCard(raw, key, kek, toB64(salt), accountId, contactId, version);
   raw.fill(0); kek.fill(0);
   return card;
 }
@@ -105,13 +107,13 @@ export async function openWithAnyCode(code, accountId, cards, keyring) {
   catch (e) { throw e instanceof CodeError ? new CodeError('Deze code past niet bij deze gegevens, of de kaart is vervangen door een nieuwe.') : e; }
 }
 
-// Maakt een nieuwe inhoudssleutel, ingepakt met de code. De sleutel zelf is niet uitleesbaar.
+// Maakt een nieuwe inhoudssleutel, ingepakt met de code.
 // Bij een nieuwe code gaan de bestaande kaarten van contacten mee, zodat die blijven werken.
 export async function createKeyring(code, accountId, version, old = { cards: [] }) {
   const raw = crypto.getRandomValues(new Uint8Array(32));
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const sealed = await seal(await keyFromCode(code, salt), raw, wrapAad(accountId, version));
-  const key = await importContentKey(raw);
+  const key = await importContentKey(raw, true);
   const cards = [];
   for (const c of old.cards) {
     const kek = await unseal(old.key, fromB64(c.sealed_kek), cardAad('kek', accountId, c.contact_id, c.key_version));
@@ -131,7 +133,7 @@ async function openRaw(code, accountId, keyring) {
 }
 export async function openKeyring(code, accountId, keyring) {
   const raw = await openRaw(code, accountId, keyring);
-  const key = await importContentKey(raw);
+  const key = await importContentKey(raw, true);
   raw.fill(0);
   return key;
 }
@@ -150,7 +152,7 @@ export async function decryptItem(key, accountId, item) {
   return JSON.parse(td.decode(padded.subarray(4, 4 + len)));
 }
 
-// ---- "Onthoud op dit apparaat": de niet-uitleesbare sleutel in IndexedDB ----
+// ---- "Onthoud op dit apparaat": de sleutel in IndexedDB, nooit de code ----
 function idb(mode, fn) {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open('afterfile', 1);
