@@ -1,4 +1,5 @@
 // Openbare pagina's: landing, inloggen, aanmelden, partners, veelgestelde vragen en privacy.
+import { LEGAL } from './legal.js';
 import { app, callFunction, esc, iconSvg, logoMark, pageHeader, PLANS, renderSiteFooter, state, SUPABASE_KEY, SUPABASE_URL, ui } from './core.js';
 
 export const FAQS = [
@@ -29,6 +30,15 @@ export function renderFaqPage() {
       </div>`).join('')}</div>`;
 }
 
+// Juridische teksten: voor iedereen hetzelfde, met of zonder inlog.
+export function renderLegal() {
+  const terms = state.view === 'voorwaarden';
+  return `<div class="af-noprint">${publicNav()}</div><main class="page"><div class="container af-public af-legal">
+    ${pageHeader({ kicker: 'AfterFile, een handelsnaam van Boxfi', title: terms ? 'Algemene voorwaarden.' : 'Privacyverklaring.' })}
+    <p class="af-noprint"><button class="btn btn-secondary btn-sm" data-act="print">Printen of als PDF bewaren</button></p>
+    ${LEGAL[state.view]}</div></main><div class="af-noprint">${renderSiteFooter()}</div>`;
+}
+export const legalNote = (verb) => `<p class="payment-note" style="text-align:left;">Door ${verb} ga je akkoord met de <a href="/#view=voorwaarden" target="_blank" rel="noopener">algemene voorwaarden</a>. Je hebt 14 dagen bedenktijd. In de <a href="/#view=privacyverklaring" target="_blank" rel="noopener">privacyverklaring</a> lees je hoe we met je gegevens omgaan.</p>`;
 export function renderPrivacy() {
   const row = (a, b, c) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
   const body = `${pageHeader({ kicker: 'Privacy en beveiliging', title: 'Wat we bewaren, en wat niet.' })}
@@ -43,6 +53,7 @@ export function renderPrivacy() {
       ${row('Wachtwoorden, pincodes, DigiD, crypto-herstelzinnen', 'Nee, niet invoeren', 'Niet van toepassing')}
       ${row('Kopieën van paspoorten en andere documenten', 'Nee', 'Niet van toepassing')}
     </tbody></table></div>
+    <p>Lees ook de volledige <a href="#" data-nav="privacyverklaring">privacyverklaring</a>.</p>
     <p class="af-note">Vragen of een verzoek tot inzage of verwijdering? Mail naar <a href="mailto:info@afterfile.nl">info@afterfile.nl</a>.</p>`;
   return state.account ? body : `${publicNav()}<main class="page"><div class="container">${body}</div></main>${renderSiteFooter()}`;
 }
@@ -207,6 +218,7 @@ export function renderSignup() {
                 </div>
               </div>
 
+              ${legalNote('een abonnement af te sluiten')}
               <div class="checkout-actions">
                 <button id="su-submit" type="submit" class="btn btn-primary btn-lg" disabled ${ui.signupSubmitting ? 'disabled' : ''}>${ui.signupSubmitting ? 'Bezig…' : 'Doorgaan'}</button>
               </div>

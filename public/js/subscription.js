@@ -1,4 +1,5 @@
 // Abonnement en vrienden uitnodigen. Gebruikt de bestaande Stripe-functies.
+import { legalNote } from './public.js';
 import { app, callFunction, esc, flashToast, iconSvg, pageHeader, PLANS, state, supabase, ui } from './core.js';
 
 const CHECKOUT_ERRORS = { active: 'Er loopt al een abonnement voor dit account. Ververs de pagina.', rate: 'Te veel pogingen. Probeer het over een uur opnieuw.' };
@@ -123,7 +124,8 @@ export function renderSubscription() {
           ${compleetData.features.map(f => `<li style="font-size:13px;display:flex;align-items:flex-start;gap:8px;opacity:.92;">${iconSvg('check', 13)}<span>${esc(f)}</span></li>`).join('')}
         </ul>
         <div class="af-row">${[['year', '€39,95 per jaar'], ['month', '€3,95 per maand']].map(([k, label]) => `<button class="btn" style="background:#fff;color:#2F5DD9;" data-action="upgrade-plan" data-period="${k}" ${ui.checkoutRedirecting ? 'disabled' : ''}>${ui.checkoutRedirecting ? 'Bezig…' : `Kies ${label}`}</button>`).join('')}</div>
-      </div>`;
+      </div>
+      <div style="max-width:520px;margin-top:14px;">${legalNote('een abonnement te kiezen')}</div>`;
     return `
       ${pageHeader({ kicker: 'Abonnement', title: 'Mijn abonnement.' })}
       ${planCard}
