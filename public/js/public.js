@@ -82,13 +82,14 @@ export function renderLogin() {
       <div class="container" style="max-width:440px;margin:80px auto;">
         <div style="background:#fff;border:1px solid rgba(47,93,217,.18);border-radius:12px;padding:36px 32px;">
           <div style="font-size:22px;font-weight:700;color:#0f172a;margin-bottom:4px;">Inloggen</div>
-          <p style="color:#555;margin:0 0 24px;font-size:15px;">Vul je e-mailadres in. We sturen je een inloglink, geen wachtwoord nodig.</p>
+          <p style="color:#555;margin:0 0 24px;font-size:15px;">${ui.loginEmailSent ? '' : 'Alleen voor wie al een abonnement heeft. Je krijgt een inloglink per e-mail, zonder wachtwoord.'}</p>
           ${ui.loginEmailSent
-            ? `<div style="background:rgba(47,93,217,.06);border:1px solid rgba(47,93,217,.18);border-radius:8px;padding:20px;text-align:center;">
-                ${iconSvg('check', 20)}
-                <div style="font-weight:700;color:#0f172a;margin:10px 0 6px;font-size:16px;">Check je e-mail!</div>
-                <div style="color:#555;font-size:14px;">We hebben een inloglink verstuurd naar <strong>${esc(ui.loginEmailSent)}</strong>. Klik op de link om direct in te loggen.</div>
-                <p style="color:#888;font-size:12px;margin-top:14px;">Niet in je inbox? Controleer ook de map Ongewenste e-mail of Spam.</p>
+            ? `<div class="login-sent" role="status">
+                <h3>Kijk in je e-mail</h3>
+                <p>Heb je een abonnement met <strong>${esc(ui.loginEmailSent)}</strong>? Dan krijg je binnen enkele minuten een inloglink. Kijk ook bij ongewenste e-mail.</p>
+                <p><strong>Nog geen abonnement?</strong> Dan sturen we geen link. Je krijgt pas een account als je een abonnement afsluit.</p>
+                <div class="af-row"><button class="btn btn-secondary btn-sm" data-nav="login">Ander e-mailadres</button><button class="btn btn-primary btn-sm" data-nav="signup">Abonnement afsluiten</button></div>
+                <p class="af-note">Om privacyredenen laten we niet zien of een e-mailadres bij ons bekend is.</p>
               </div>`
             : `<form id="login-form" novalidate>
                 <div class="field${ui.loginEmailError ? ' invalid' : ''}">
@@ -99,7 +100,7 @@ export function renderLogin() {
               </form>`
           }
         </div>
-        <p style="text-align:center;margin-top:20px;font-size:13px;color:#888;">Nog geen account? <a href="#" data-nav="signup" style="color:#2F5DD9;font-weight:600;">Abonneer je hier</a></p>
+        <p style="text-align:center;margin-top:20px;font-size:13px;color:#888;">${ui.loginEmailSent ? '' : 'Nog geen abonnement? <a href="#" data-nav="signup" style="color:#2F5DD9;font-weight:600;">Abonneer je hier</a>'}</p>
       </div>
     </main>
     ${renderSiteFooter()}
