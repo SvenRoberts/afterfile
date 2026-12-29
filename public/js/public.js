@@ -35,8 +35,19 @@ export function renderLegal() {
   const terms = state.view === 'voorwaarden';
   return `<div class="af-noprint">${publicNav()}</div><main class="page"><div class="container af-public af-legal">
     ${pageHeader({ kicker: 'AfterFile, een handelsnaam van Boxfi', title: terms ? 'Algemene voorwaarden.' : 'Privacyverklaring.' })}
-    <p class="af-noprint"><button class="btn btn-secondary btn-sm" data-act="print">Printen of als PDF bewaren</button></p>
+    <div class="af-row af-noprint">${terms ? '<button class="btn btn-primary btn-sm" data-nav="herroepen">Aankoop ongedaan maken</button>' : '<button class="btn btn-secondary btn-sm" data-nav="privacy">Kort overzicht</button>'}
+      <button class="btn btn-secondary btn-sm" data-nav="contact">Contact</button><button class="btn btn-secondary btn-sm" data-act="print">Printen of als PDF bewaren</button></div>
     ${LEGAL[state.view]}</div></main><div class="af-noprint">${renderSiteFooter()}</div>`;
+}
+// De wet vraagt dat deze gegevens makkelijk te vinden zijn. Links: accountmenu en bovenaan de voorwaarden en privacyverklaring.
+export function renderContact() {
+  const row = (k, v) => `<div class="af-detail"><dt>${k}</dt><dd>${v}</dd></div>`;
+  return `${publicNav()}<main class="page"><div class="container af-public">
+    ${pageHeader({ kicker: 'Contact', title: 'Heb je een vraag?', sub: 'Mail of bel ons gerust.' })}
+    <div class="af-card"><dl>${row('E-mail', '<a href="mailto:info@afterfile.nl">info@afterfile.nl</a>')}${row('Telefoon', '<a href="tel:+31612259704">06 1225 9704</a>')}</dl>
+      <p class="af-note">Wil je een overlijden melden? Dat doe je via <a href="#" data-nav="melden">Voor naasten</a>. We vragen nooit om je persoonlijke code.</p></div>
+    <div class="af-card"><h3>Bedrijfsgegevens</h3><dl>${row('Bedrijf', 'AfterFile, een handelsnaam van Boxfi')}${row('Adres', 'Pythagorasstraat 2, 6446 BC Brunssum')}${row('KVK-nummer', '99074508')}${row('Btw-identificatienummer', 'NL005370633B58')}</dl></div>
+  </div></main>${renderSiteFooter()}`;
 }
 export const legalNote = (verb) => `<p class="payment-note" style="text-align:left;">Door ${verb} ga je akkoord met de <a href="/#view=voorwaarden" target="_blank" rel="noopener">algemene voorwaarden</a>. Je hebt 14 dagen bedenktijd. In de <a href="/#view=privacyverklaring" target="_blank" rel="noopener">privacyverklaring</a> lees je hoe we met je gegevens omgaan.</p>`;
 export function renderPrivacy() {
@@ -249,7 +260,7 @@ export function renderSignup() {
                 <h4>Over je abonnement</h4>
                 <ul>
                   <li>Je kunt je abonnement op elk moment stopzetten via je dashboard.</li>
-                  <li>Je hebt 14 dagen bedenktijd. Maak je aankoop ongedaan via de link onderaan elke pagina.</li>
+                  <li>Je hebt 14 dagen bedenktijd. Je aankoop ongedaan maken kan in je account of via de algemene voorwaarden.</li>
                   <li>Niet tevreden? Binnen 30 dagen na je eerste aankoop krijg je het volledige bedrag terug.</li>
                 </ul>
               </div>

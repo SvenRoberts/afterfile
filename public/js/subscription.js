@@ -171,7 +171,8 @@ export function renderSubscription() {
     ${pageHeader({ kicker: 'Abonnement', title: 'Mijn abonnement.' })}
     ${isPastDue ? `<div class="af-alert" role="alert" style="max-width:520px"><h3>Je laatste betaling is niet gelukt</h3><p>We proberen het automatisch nog een keer. Mail <a href="mailto:info@afterfile.nl">info@afterfile.nl</a> als je wilt weten hoe je dit oplost.</p></div>` : ''}
     ${planCard}
-    ${cancelSection}`;
+    ${cancelSection}
+    <p class="af-note" style="max-width:520px;margin-top:22px;">Net een abonnement afgesloten? Binnen 14 dagen krijg je alles terug. <a href="#" data-nav="herroepen">Aankoop ongedaan maken</a></p>`;
 }
 
 export function renderInvite() {

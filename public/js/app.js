@@ -8,7 +8,7 @@ import * as release from './release.js';
 
 const actions = { ...pub.actions, ...content.actions, ...release.actions };
 const forms = { ...pub.forms, ...content.forms, ...release.forms };
-const PUBLIC = { landing: renderLanding, login: pub.renderLogin, signup: pub.renderSignup, partner: pub.renderPartner, privacy: pub.renderPrivacy, melden: release.renderReport, openen: release.renderOpen, herroepen: pub.renderWithdraw, voorwaarden: pub.renderLegal, privacyverklaring: pub.renderLegal };
+const PUBLIC = { landing: renderLanding, login: pub.renderLogin, signup: pub.renderSignup, partner: pub.renderPartner, privacy: pub.renderPrivacy, melden: release.renderReport, openen: release.renderOpen, herroepen: pub.renderWithdraw, voorwaarden: pub.renderLegal, privacyverklaring: pub.renderLegal, contact: pub.renderContact };
 const PRIVATE = {
   dashboard: content.renderDashboard, gegevens: content.renderPersonalInfo, contacten: content.renderContacts, code: content.renderCodePage, overzicht: content.renderOverview,
   faq: pub.renderFaqPage, privacy: pub.renderPrivacy, subscription: sub.renderSubscription, invite: sub.renderInvite, admin: release.renderAdmin,
@@ -27,7 +27,7 @@ function shell(body) {
         <button type="button" class="account-menu-trigger" data-action="toggle-account-menu" aria-expanded="${ui.accountMenuOpen}"><span class="nav-account-name">${esc((state.personalInfo.fullName || state.account.name).split(' ')[0])}</span>${iconSvg('chevron-down', 16)}</button>
         ${ui.accountMenuOpen ? `<div class="account-menu-overlay" data-action="toggle-account-menu"></div><div class="account-menu-panel">
           ${item('gegevens', 'Mijn gegevens')}${item('code', 'Persoonlijke code')}${item('overzicht', 'Overzicht printen')}${item('subscription', 'Mijn abonnement')}
-          ${state.account.refCode && state.account.plan !== 'basis' ? item('invite', 'Vrienden uitnodigen') : ''}${item('faq', 'Veelgestelde vragen')}
+          ${state.account.refCode && state.account.plan !== 'basis' ? item('invite', 'Vrienden uitnodigen') : ''}${item('faq', 'Veelgestelde vragen')}${item('contact', 'Contact')}
           ${state.account.role === 'owner' ? item('admin', 'Beheer') : ''}<div class="account-menu-divider"></div>
           <button type="button" class="account-menu-link account-menu-logout" data-action="logout">Uitloggen</button></div>` : ''}
       </div></div></nav>
@@ -36,7 +36,7 @@ function shell(body) {
 
 app.render = () => {
   const root = document.getElementById('app');
-  const special = ['melden', 'openen', 'herroepen', 'voorwaarden', 'privacyverklaring'].includes(state.view);
+  const special = ['melden', 'openen', 'herroepen', 'voorwaarden', 'privacyverklaring', 'contact'].includes(state.view);
   let html;
   if (!state.account || special) html = ui.checkoutSuccess && !special ? pub.renderCheckoutSuccess() : (PUBLIC[state.view] || PUBLIC.landing)();
   else if (!state.loaded) html = shell(ui.loadError ? `${pageHeader({ kicker: 'Storing', title: 'Je gegevens laden niet.' })}<p>Controleer je internet. Er is niets verwijderd.</p><button class="btn btn-primary" data-action="retry">Opnieuw proberen</button>` : '<p>Even laden…</p>');
