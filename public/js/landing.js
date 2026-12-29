@@ -1,16 +1,6 @@
-// De startpagina, met twee dingen om zelf te proberen: het huis en de versleuteling.
+// De startpagina, met het filmpje en de versleuteling om zelf te proberen.
 import { esc, iconSvg, logoMark, PLANS, renderSiteFooter, ui } from './core.js';
 import { FAQS } from './public.js';
-import { renderHouse } from './house.js';
-
-const KNOWN = ['Mijn accounts', 'Wie ze bellen', 'Mijn afscheid', 'Mijn papieren', 'Mijn foto\'s', 'Mijn laatste woorden'];
-const lights = new Set(); // alleen in het geheugen, er wordt niets bewaard of verstuurd
-const verdict = () => {
-  const n = lights.size;
-  if (!n) return 'Tik aan wat je naasten vandaag al weten.';
-  if (n === KNOWN.length) return 'Alle lampen branden. Leg het vast, dan blijft dat zo.';
-  return `${n} van de ${KNOWN.length} lampen ${n === 1 ? 'brandt' : 'branden'}. De rest zit alleen in jouw hoofd.`;
-};
 
 const EXAMPLES = [
   { tab: 'Accounts', head: 'Gmail privé', badge: 'E-mail', rows: [['Wat moet ermee gebeuren?', 'Bewaren'], ['Toelichting', 'Hier komen alle rekeningen binnen. Toegang staat in mijn wachtwoordmanager, de noodkit ligt bij de notaris.']] },
@@ -43,16 +33,11 @@ export function renderLanding() {
           <p>Leg vast welke accounts je hebt, wat je wensen zijn en wat je nog wilt zeggen. Voor de mensen die je vertrouwt.</p>
           <div class="lp-cta"><button class="btn btn-primary btn-lg" data-nav="signup">Aan de slag</button></div>
         </div>
-        <div class="lp-night" role="group" aria-label="Wat weten je naasten vandaag al?">
-          <p class="lp-verdict" id="lp-verdict" aria-live="polite">${verdict()}</p>
-          ${renderHouse(KNOWN.map((label, i) => ({ label, lit: lights.has(i), tag: 'button', attrs: `type="button" data-light="${i}" aria-pressed="${lights.has(i)}"` })))}
-        </div>
-      </div></section>
-
-      <section class="lp-film"><div class="lp-wrap"><div class="film" id="film">
-        <video id="film-v" src="media/afterfile-film.mp4" poster="media/afterfile-film.jpg" width="1920" height="1080" preload="none" playsinline aria-label="Filmpje van AfterFile: in een huis gaan één voor één de lampen aan. Alles is geregeld, dat geeft rust."></video>
+        <div class="film" id="film">
+        <video id="film-v" src="media/afterfile-film-2.mp4" poster="media/afterfile-film-2.jpg" width="1080" height="1440" preload="none" playsinline aria-label="Filmpje van AfterFile: in een huis gaan één voor één de lampen aan. Alles is geregeld, dat geeft rust."></video>
         <button type="button" class="film-play" id="film-play"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>Bekijk het filmpje</button>
-      </div></div></section>
+      </div>
+      </div></section>
 
       <section class="lp-sec"><div class="lp-wrap lp-show">
         <div><h2>Vier dingen die niemand anders kan opschrijven</h2>
@@ -93,13 +78,6 @@ export function renderLanding() {
 
 export function wireLanding() {
   const root = document.querySelector('.lp'); if (!root) return;
-  root.querySelectorAll('[data-light]').forEach((el) => el.addEventListener('click', () => {
-    const i = Number(el.dataset.light), on = !lights.has(i);
-    if (on) lights.add(i); else lights.delete(i);
-    el.classList.toggle('lit', on); el.setAttribute('aria-pressed', on);
-    document.getElementById('lp-verdict').textContent = verdict();
-  }));
-
   // Het filmpje wordt pas opgehaald en afgespeeld als iemand op de knop drukt.
   const film = document.getElementById('film-v'), play = document.getElementById('film-play');
   play.addEventListener('click', () => { play.hidden = true; film.controls = true; film.focus(); film.play().catch(() => { play.hidden = false; }); });
