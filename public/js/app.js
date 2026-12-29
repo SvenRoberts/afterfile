@@ -47,7 +47,7 @@ app.render = () => {
 };
 app.navigate = (view) => {
   if (!content.editSafe()) return;
-  Object.assign(ui, { edit: null, error: null, confirm: null, code: null, contactForm: null, card: null, contactRemoved: false, accountMenuOpen: false, open: {}, checkoutSuccess: false, justFinished: false });
+  Object.assign(ui, { edit: null, error: null, confirm: null, code: null, contactForm: null, card: null, contactRemoved: false, accountMenuOpen: false, open: {}, checkoutSuccess: false, justDone: null });
   if (view === 'admin') ui.admin = {};
   if (view === 'melden') ui.report = {};
   if (view === 'herroepen') ui.withdraw = {};

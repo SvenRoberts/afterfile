@@ -100,7 +100,6 @@ function renderCodeSetup() {
   const c = ui.code;
   if (!c) return `
     ${pageHeader({ kicker: 'Persoonlijke code', title: 'Maak je persoonlijke code.' })}
-    ${guide('code')}
     <div class="af-card af-narrow">
       <p>Alles wat je vastlegt, gaat op slot met één code. Jij opent het met deze code. Voor je naasten maak je straks een eigen codekaart.</p>
       <ul class="af-list">
@@ -276,7 +275,7 @@ async function saveItem(form) {
   if (secret) { e.bad = secret.field; ui.error = `${secret.message} Dat slaan we bewust niet op. Haal het weg en schrijf op waar iemand het kan vinden. Klopt dit niet, formuleer het dan iets anders.`; return app.render(); }
   ui.busy = true; app.render();
   const before = litCount();
-  try { const id = await putItem(kind, data, e.id); const fresh = !e.id; ui.edit = null; ui.open = { [id]: true }; const now = litCount(); ui.justFinished = now > before && now === 7; if (fresh) window.scrollTo(0, 0); flashToast(now > before ? `Versleuteld opgeslagen. Er brandt een lamp meer: ${now} van 7.` : 'Versleuteld opgeslagen.'); }
+  try { const id = await putItem(kind, data, e.id); ui.edit = null; ui.open = { [id]: true }; const now = litCount(); if (now > before) { ui.justDone = kind; window.scrollTo(0, 0); } flashToast('Versleuteld opgeslagen.'); }
   catch (err) {
     if (/STALE_KEY/.test(err.message)) { ui.error = 'Je code is op een ander apparaat vernieuwd. Kopieer je tekst, vergrendel en open opnieuw met de nieuwe code.'; }
     else ui.error = err.message === 'TOO_LONG' ? 'Deze tekst is te lang. Verdeel hem over meerdere onderdelen.' : 'Opslaan is niet gelukt. Je tekst staat hier nog. Probeer het opnieuw.';
@@ -326,7 +325,7 @@ async function useCard(then) {
     const { data, error } = await supabase.rpc('set_contact_card', { p_contact: c.contact.id, p_version: c.version, p_wrapped: c.sealed.wrapped_key, p_kek: c.sealed.sealed_kek });
     ui.busy = false;
     if (error) { ui.error = /STALE_KEY/.test(error.message) ? 'Je eigen code is op een ander apparaat vernieuwd. Vernieuw de pagina en maak de kaart opnieuw. Gebruik deze code niet.' : 'Opslaan is niet gelukt. Deze kaart werkt nog niet, dus geef hem nog niet door. Probeer het opnieuw.'; return app.render(); }
-    state.cards = [...state.cards.filter((x) => x.contact_id !== c.contact.id), { ...c.sealed, key_version: c.version, created_at: data }]; c.saved = true; app.render();
+    state.cards = [...state.cards.filter((x) => x.contact_id !== c.contact.id), { ...c.sealed, key_version: c.version, created_at: data }]; if (state.cards.length === 1) ui.justDone = 'contact'; c.saved = true; app.render();
   }
   return then(c);
 }
@@ -396,7 +395,6 @@ export const infoComplete = () => !!(state.personalInfo.fullName && state.person
 export function renderPersonalInfo() {
   const p = state.personalInfo;
   return `${pageHeader({ kicker: 'Mijn gegevens', title: 'Wie ben je?', sub: 'We gebruiken dit alleen om een akte van overlijden met jouw account te vergelijken.' })}
-    ${guide('gegevens')}
     <div class="af-card af-narrow"><form data-form="info" novalidate>
       <div class="field"><label for="pi-n">Volledige naam, zoals in je paspoort</label><input id="pi-n" name="fullName" maxlength="160" value="${esc(p.fullName)}" autocomplete="name"></div>
       <div class="field"><label for="pi-b">Geboortedatum</label><input id="pi-b" name="birthDate" inputmode="numeric" placeholder="DD-MM-JJJJ" value="${esc(toNlDate(p.birthDate))}" autocomplete="bday"></div>
@@ -426,18 +424,13 @@ const goals = () => [
   { key: 'wish', nav: 'wensen', extra: true, done: count('wish') > 0, window: 'Wensen', label: 'Leg één wens vast', why: 'Een lied, een plek, een kledingstuk. Klein mag ook.', go: 'Naar wensen' },
   { key: 'letter', nav: 'brieven', extra: true, done: count('letter') > 0, window: 'Brieven', label: 'Schrijf een brief aan iemand', why: 'Drie zinnen zijn genoeg. Je kunt hem altijd aanpassen.', go: 'Naar brieven' },
 ];
-// Neemt de gebruiker van stap naar stap mee, op elke pagina. Verdwijnt zodra alles minstens één keer is gedaan.
-const DONE = { gegevens: 'We weten wie je bent.', code: 'Je code is klaar.', account: 'Je eerste account staat erin.', contact: 'Je contact heeft een codekaart.', instruction: 'Je naasten weten waar ze moeten beginnen.', wish: 'Je eerste wens ligt vast.', letter: 'Je eerste brief is geschreven.' };
-const MORE = { account: 'Heb je er meer? Voeg ze nu toe, of doe dat later.', contact: 'Een tweede contact is handig, voor als de eerste niet kan.', instruction: 'Meer toevoegen kan altijd.', wish: 'Meer toevoegen kan altijd.', letter: 'Meer schrijven kan altijd.' };
+// Eén regel met een suggestie, alleen vlak nadat iemand iets voor het eerst heeft afgerond. Geen verplichte route.
+const HINT = { gegevens: 'je gegevens', code: 'je code', account: 'je accounts', contact: 'een vertrouwd contact', instruction: 'instructies voor je naasten', wish: 'een wens', letter: 'een brief' };
 function guide(key) {
-  const all = goals(), at = all.findIndex((g) => g.key === key), me = all[at], next = all.find((g) => !g.done), lit = all.filter((g) => g.done).length;
-  if (ui.edit || ui.contactForm || ui.card || (!next && !ui.justFinished)) return '';
-  const bar = `<div class="guide-bar" role="img" aria-label="${lit} van de 7 stappen klaar">${all.map((g) => `<i class="${g.done ? 'on' : g === me ? 'now' : ''}"></i>`).join('')}</div>`;
-  if (!me.done) return `<div class="guide">${bar}<p class="guide-now"><strong>Stap ${at + 1} van 7</strong> ${me.label}. ${me.why}</p></div>`;
-  if (!next) return `<section class="guide guide-done">${bar}<h2>Alle lampen branden. Je basis is compleet.</h2><p>Loop het nog eens rustig na, of print het voor bij je papieren.</p><div class="af-row"><a href="#" class="btn btn-primary" data-nav="overzicht">Bekijk mijn overzicht</a><a href="#" class="btn btn-secondary" data-nav="dashboard">Naar het begin</a></div></section>`;
-  return `<section class="guide guide-done">${bar}<p class="guide-ok">${iconSvg('check', 16)} ${DONE[key]} ${MORE[key] ?? ''}</p>
-    <h2>Volgende stap: ${next.label[0].toLowerCase()}${next.label.slice(1)}</h2><p>${next.why}</p>
-    <div class="af-row"><a href="#" class="btn btn-primary" data-nav="${next.nav}">${next.go}</a><a href="#" class="btn btn-ghost" data-nav="dashboard">Later verder</a></div></section>`;
+  if (ui.justDone !== key || ui.edit || ui.contactForm || ui.card) return '';
+  const all = goals(), next = all.find((g) => !g.done), basis = all.every((g) => g.done || g.extra);
+  const text = !next ? 'Alles is geregeld.' : basis ? 'Je basis staat. De rest mag wanneer je wilt.' : 'Goed bezig.';
+  return `<p class="guide">${iconSvg('check', 16)}<span>${text} <a href="#" data-nav="${next ? next.nav : 'overzicht'}">${next ? `${basis ? 'Misschien nog' : 'Verder met'} ${HINT[next.key]}` : 'Bekijk je overzicht'}${iconSvg('chevron-right', 14)}</a></span></p>`;
 }
 const litCount = () => goals().filter((g) => g.done).length;
 export function renderDashboard() {
