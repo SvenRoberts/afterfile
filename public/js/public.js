@@ -165,7 +165,6 @@ export function renderSignup() {
   const pendingRef = (() => { try { return localStorage.getItem('af_ref'); } catch(_) { return null; } })();
 
 
-  const paymentBadgesHtml = ['Visa', 'Mastercard', 'iDEAL'].map(m => `<span class="payment-badge">${esc(m)}</span>`).join('');
   const planOptionsHtml = `
     <option value="year"  ${ui.billingPeriod === 'year'  ? 'selected' : ''}>Compleet, €39,95 / jaar</option>
     <option value="month" ${ui.billingPeriod === 'month' ? 'selected' : ''}>Compleet, €3,95 / maand</option>
@@ -196,8 +195,7 @@ export function renderSignup() {
 
               <div class="checkout-step betaling open">
                 <div class="checkout-step-toggle" style="cursor:default;">
-                  <span class="checkout-step-title">2. Betaling <span class="lock-ico">${iconSvg('lock', 15)}</span></span>
-                  <span class="payment-badges">${paymentBadgesHtml}</span>
+                  <span class="checkout-step-title">2. Je abonnement</span>
                 </div>
                 <div class="checkout-betaling-body">
                   <div class="field">
@@ -226,13 +224,13 @@ export function renderSignup() {
                     </div>
                   </div>
                   ` : ''}
-                  <p class="payment-note" style="text-align:left; margin-top:0;">Klik op "Doorgaan" om naar de betaalpagina te gaan. Na betaling ontvang je een inloglink per e-mail. Je abonnement wordt automatisch verlengd tot je opzegt.</p>
+                  <p class="payment-note" style="text-align:left; margin-top:0;">Je betaalt in het volgende scherm, met iDEAL of creditcard. Daarna krijg je een inloglink per e-mail. Je abonnement wordt automatisch verlengd tot je opzegt.</p>
                 </div>
               </div>
 
               ${legalNote('een abonnement af te sluiten')}
               <div class="checkout-actions">
-                <button id="su-submit" type="submit" class="btn btn-primary btn-lg" disabled ${ui.signupSubmitting ? 'disabled' : ''}>${ui.signupSubmitting ? 'Bezig…' : 'Doorgaan'}</button>
+                <button id="su-submit" type="submit" class="btn btn-primary btn-lg" disabled ${ui.signupSubmitting ? 'disabled' : ''}>${ui.signupSubmitting ? 'Bezig…' : 'Verder naar betalen'}</button>
               </div>
             </form>
           </div>
@@ -269,7 +267,7 @@ export function renderSignup() {
               <div class="summary-divider"></div>
 
               <div style="background:rgba(47,93,217,.05);border:1px solid rgba(47,93,217,.14);border-radius:7px;padding:10px 13px;font-size:12px;color:#2F5DD9;line-height:1.5;">
-                ${iconSvg('check', 13)} <strong>Bespaar extra via referrals.</strong> Nodig een vriend uit met jouw persoonlijke code en ontvang 5% korting, en 5% extra bij elke 5 vrienden.
+                ${iconSvg('check', 13)} <strong>Bespaar extra via referrals.</strong> Nodig een vriend uit met jouw uitnodigingscode en ontvang 5% korting, en 5% extra bij elke 5 vrienden.
               </div>
 
               <div class="summary-divider"></div>
@@ -406,7 +404,7 @@ export function wirePublic() {
     }
   });
 
-  // Activeer Doorgaan-knop pas als e-mail, naam én betaalperiode zijn ingevuld
+  // Activeer de betaalknop pas als e-mail, naam én betaalperiode zijn ingevuld
   if (signupForm) {
     function checkSignupReady() {
       const emailEl = document.getElementById('su-email');
