@@ -3,6 +3,7 @@ import * as cr from './crypto.js';
 import { app, callFunction, esc, flashToast, formatDate, pageHeader, renderSiteFooter, state, supabase, toNlDate, ui } from './core.js';
 import { publicNav } from './public.js';
 import { overviewHtml } from './content.js';
+import { renderBusiness, renderFigures } from './admin.js';
 
 const wrap = (body) => `<div class="af-noprint">${publicNav()}</div><main class="page"><div class="container af-public">${body}</div></main><div class="af-noprint">${renderSiteFooter()}</div>`;
 const err = (r) => (r.error ? `<p class="field-error" role="alert">${esc(r.error)}</p>` : '');
@@ -76,13 +77,14 @@ export async function loadAdmin() {
     }
     return app.render();
   }
-  const [rep, acc] = await Promise.all([supabase.rpc('admin_list_reports'), supabase.rpc('get_admin_profiles')]);
-  Object.assign(a, { loading: false, mfa: null, reports: rep.data ?? [], accounts: acc.data ?? [], error: rep.error ? adminMsg(rep.error.message) : null });
+  const [rep, acc] = await Promise.all([supabase.rpc('admin_list_reports'), supabase.rpc('admin_overview')]);
+  const failed = rep.error || acc.error;
+  Object.assign(a, { loading: false, mfa: null, reports: rep.data ?? [], overview: acc.data, error: failed ? adminMsg(failed.message) : null });
   app.render();
 }
 export function renderAdmin() {
   const a = ui.admin;
-  const head = pageHeader({ kicker: 'Beheer', title: 'Meldingen en klanten.' });
+  const head = pageHeader({ kicker: 'Beheer', title: 'Je overzicht.' });
   if (!a.loading && !a.mfa && !a.reports && !a.error) { loadAdmin(); }
   if (a.mfa) return `${head}<div class="af-card af-narrow"><h3>${a.mfa === 'enroll' ? 'Stel eerst een tweede factor in' : 'Bevestig met je tweede factor'}</h3>
     ${a.mfa === 'enroll' && a.qr ? `<p>Scan de QR-code met een authenticator-app.</p><img class="af-qr" alt="QR-code" src="${esc(a.qr)}"><p class="af-note">Of vul in: <code>${esc(a.secret)}</code></p>` : ''}
@@ -103,10 +105,10 @@ export function renderAdmin() {
       ${r.status === 'released' ? `<button class="btn btn-secondary btn-sm" data-act="adm-release" data-id="${r.id}">Nieuwe link sturen</button>` : ''}</div>
       ${r.status === 'open' ? `<form class="af-row" data-form="adm-reject" data-id="${r.id}" novalidate><input name="reason" class="af-inline" placeholder="Reden van afwijzing" maxlength="1000" aria-label="Reden van afwijzing"><button class="btn btn-danger-ghost btn-sm">Afwijzen</button></form>` : ''}</div>`;
   };
-  return `${head}${err(a)}<p class="af-note">Beheer ziet geen accounts, wensen, instructies of brieven. Die zijn versleuteld.</p>
-    <h2 class="af-h2">Meldingen (${a.reports.length})</h2>${a.reports.map(card).join('') || '<div class="empty-state">Geen meldingen.</div>'}
-    <h2 class="af-h2">Klanten (${a.accounts.length})</h2><div class="af-table-wrap"><table class="af-table"><thead><tr><th>Naam</th><th>E-mail</th><th>Pakket</th><th>Sinds</th></tr></thead><tbody>
-    ${a.accounts.map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.email)}</td><td>${esc(p.plan)}${p.subscription_status ? ` · ${esc(p.subscription_status)}` : ''}</td><td>${esc(formatDate(new Date(p.created_at)))}</td></tr>`).join('')}</tbody></table></div>`;
+  return `${head}${err(a)}${a.overview ? renderFigures(a.overview, a.reports) : ''}
+    <h2 class="af-h2">Overlijdensmeldingen (${a.reports.length})</h2>${a.reports.map(card).join('') || '<div class="empty-state">Geen meldingen.</div>'}
+    ${a.overview ? renderBusiness(a.overview) : ''}
+    <p class="af-note">Beheer ziet alleen aantallen, nooit wat er in accounts, wensen, instructies of brieven staat.</p>`;
 }
 
 export const actions = {
@@ -120,6 +122,10 @@ export const actions = {
     ui.confirm = null; el.disabled = true;
     const { error } = await supabase.rpc('admin_approve_report', { p_report: el.dataset.id });
     flashToast(error ? adminMsg(error.message) : 'Goedgekeurd.'); await loadAdmin();
+  },
+  'adm-withdrawal': async (el) => {
+    const { error } = await supabase.rpc('admin_handle_withdrawal', { p_id: el.dataset.id, p_done: !!el.dataset.done });
+    flashToast(error ? adminMsg(error.message) : 'Bijgewerkt.'); await loadAdmin();
   },
   'adm-release': async (el) => {
     el.disabled = true;
