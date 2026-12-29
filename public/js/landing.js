@@ -49,6 +49,11 @@ export function renderLanding() {
         </div>
       </div></section>
 
+      <section class="lp-film"><div class="lp-wrap"><div class="film" id="film">
+        <video id="film-v" src="media/afterfile-film.mp4" poster="media/afterfile-film.jpg" width="1920" height="1080" preload="none" playsinline aria-label="Filmpje van AfterFile: in een huis gaan één voor één de lampen aan. Alles is geregeld, dat geeft rust."></video>
+        <button type="button" class="film-play" id="film-play"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>Bekijk het filmpje</button>
+      </div></div></section>
+
       <section class="lp-sec"><div class="lp-wrap lp-show">
         <div><h2>Vier dingen die niemand anders kan opschrijven</h2>
           <div class="ex-tabs" role="tablist" aria-label="Voorbeelden">${EXAMPLES.map((x, i) => `<button type="button" role="tab" id="ex-t${i}" aria-controls="ex-panel" aria-selected="${i === 0}" tabindex="${i ? -1 : 0}" data-ex="${i}">${x.tab}</button>`).join('')}</div></div>
@@ -94,6 +99,11 @@ export function wireLanding() {
     el.classList.toggle('lit', on); el.setAttribute('aria-pressed', on);
     document.getElementById('lp-verdict').textContent = verdict();
   }));
+
+  // Het filmpje wordt pas opgehaald en afgespeeld als iemand op de knop drukt.
+  const film = document.getElementById('film-v'), play = document.getElementById('film-play');
+  play.addEventListener('click', () => { play.hidden = true; film.controls = true; film.focus(); film.play().catch(() => { play.hidden = false; }); });
+  film.addEventListener('ended', () => { film.controls = false; film.load(); play.hidden = false; });
 
   const tabs = [...root.querySelectorAll('[data-ex]')], panel = document.getElementById('ex-panel');
   const pick = (i, focus) => { tabs.forEach((t, n) => { t.setAttribute('aria-selected', n === i); t.tabIndex = n === i ? 0 : -1; }); panel.innerHTML = example(i); panel.setAttribute('aria-labelledby', `ex-t${i}`); if (focus) tabs[i].focus(); };
