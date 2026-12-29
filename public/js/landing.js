@@ -27,17 +27,16 @@ export function renderLanding() {
         <button class="btn btn-primary btn-sm" data-nav="signup">Nu abonneren</button>
       </div></div></nav>
     <main class="lp">
-      <section class="lp-hero"><div class="lp-wrap">
-        <div class="lp-pitch">
-          <h1>Weten zij straks waar alles is?</h1>
-          <p>Leg vast welke accounts je hebt, wat je wensen zijn en wat je nog wilt zeggen. Voor de mensen die je vertrouwt.</p>
-          <div class="lp-cta"><button class="btn btn-primary btn-lg" data-nav="signup">Aan de slag</button></div>
+      <section class="lp-hero"><div class="lp-wrap"><div class="hb" id="hb">
+        <div class="hb-media">
+          <video id="film-v" preload="none" playsinline tabindex="-1" aria-label="Filmpje van AfterFile: in een huis gaan één voor één de lampen aan. Alles is geregeld, dat geeft rust."></video>
+          <picture><source media="(max-width: 860px)" srcset="media/start-staand.jpg"><img src="media/start-breed.jpg" alt="Een huis in de avond waar alle lampen branden. In de tuin zit een vrouw rustig met een kop thee, de hond slaapt." fetchpriority="high"></picture>
         </div>
-        <div class="film" id="film">
-        <video id="film-v" src="media/afterfile-film-2.mp4" poster="media/afterfile-film-2.jpg" width="1080" height="1440" preload="none" playsinline aria-label="Filmpje van AfterFile: in een huis gaan één voor één de lampen aan. Alles is geregeld, dat geeft rust."></video>
-        <button type="button" class="film-play" id="film-play"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>Bekijk het filmpje</button>
-      </div>
-      </div></section>
+        <h1>Alles is geregeld.</h1>
+        <p>Leg vast welke accounts je hebt, wat je wensen zijn en wat je nog wilt zeggen. Voor de mensen die je vertrouwt.</p>
+        <button class="btn hb-go" data-nav="signup">Aan de slag</button>
+        <button type="button" class="btn hb-play" id="film-play"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>Bekijk het filmpje</button>
+      </div></div></section>
 
       <section class="lp-sec"><div class="lp-wrap lp-show">
         <div><h2>Vier dingen die niemand anders kan opschrijven</h2>
@@ -79,9 +78,13 @@ export function renderLanding() {
 export function wireLanding() {
   const root = document.querySelector('.lp'); if (!root) return;
   // Het filmpje wordt pas opgehaald en afgespeeld als iemand op de knop drukt.
-  const film = document.getElementById('film-v'), play = document.getElementById('film-play');
-  play.addEventListener('click', () => { play.hidden = true; film.controls = true; film.focus(); film.play().catch(() => { play.hidden = false; }); });
-  film.addEventListener('ended', () => { film.controls = false; film.load(); play.hidden = false; });
+  const banner = document.getElementById('hb'), film = document.getElementById('film-v');
+  const stop = () => { banner.classList.remove('playing'); film.controls = false; film.tabIndex = -1; };
+  document.getElementById('film-play').addEventListener('click', () => {
+    film.src = `media/film-${matchMedia('(max-width: 860px)').matches ? 'staand' : 'breed'}.mp4`;
+    banner.classList.add('playing'); film.controls = true; film.tabIndex = 0; film.focus({ preventScroll: true }); film.play().catch(stop);
+  });
+  film.addEventListener('ended', stop);
 
   const tabs = [...root.querySelectorAll('[data-ex]')], panel = document.getElementById('ex-panel');
   const pick = (i, focus) => { tabs.forEach((t, n) => { t.setAttribute('aria-selected', n === i); t.tabIndex = n === i ? 0 : -1; }); panel.innerHTML = example(i); panel.setAttribute('aria-labelledby', `ex-t${i}`); if (focus) tabs[i].focus(); };
