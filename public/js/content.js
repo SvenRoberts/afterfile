@@ -1,6 +1,6 @@
 // Persoonlijke code, versleutelde onderdelen, contacten, overzicht en het overzetten van oude gegevens.
 import * as cr from './crypto.js';
-import { accountFields, reshape } from './accounts.js';
+import { STEPS, accountFields, reshape, stepFields } from './accounts.js';
 import { checkFields } from './guard.js';
 import { renderHouse, renderMiniHouse } from './house.js';
 import { app, callFunction, codeField, dateField, emptyData, esc, flashToast, formatDate, iconSvg, pageHeader, state, supabase, ui } from './core.js';
@@ -9,9 +9,9 @@ const WISH_TYPES = ['Uitvaart', 'Huisdieren', 'Persoonlijke spullen', 'Donatie',
 
 // Eén beschrijving per soort: de lijst, het formulier en het overzicht worden hieruit opgebouwd.
 export const KINDS = {
-  account: { view: 'accounts', plural: 'Accounts', one: 'account', icon: 'globe', title: 'Je digitale accounts.', sub: 'Leg vast wat je hebt en wat ermee moet gebeuren. Zonder wachtwoorden.',
+  account: { view: 'accounts', plural: 'Accounts', one: 'account', icon: 'globe', title: 'Je digitale accounts.', sub: 'Eén vraag per keer. Stoppen en later verdergaan kan altijd.',
     tip: 'Geen wachtwoorden, pincodes of herstelzinnen. Schrijf liever op waar iemand toegang vindt, bijvoorbeeld "staat in 1Password, noodkit ligt bij de notaris".',
-    empty: 'Begin met je belangrijkste account: je e-mail.', head: (d) => d.name, badge: (d) => d.type,
+    empty: 'Nog geen accounts.', head: (d) => d.name, badge: (d) => d.type,
     fields: accountFields },
   wish: { view: 'wensen', plural: 'Wensen', one: 'wens', icon: 'check', title: 'Je persoonlijke wensen.', sub: 'Wat vind jij belangrijk?',
     tip: 'Dit is geen testament. Wie wat erft, leg je vast bij de notaris.', empty: 'Denk aan je uitvaart, je huisdieren of een goed doel.', head: (d) => d.title, badge: (d) => d.type,
@@ -39,13 +39,12 @@ const fieldsOf = (kind, data) => { const x = KINDS[kind].fields; return typeof x
 export const kindOfView = (view) => Object.keys(KINDS).find((k) => KINDS[k].view === view);
 // Voorzetjes: één tik en het formulier staat klaar.
 const STARTERS = {
-  account: [['Mijn e-mail', { type: 'E-mail' }], ['Mijn bank', { type: 'Bank' }], ['Mijn telefoon', { type: 'Telefoon of computer' }], ['Foto\'s in de cloud', { type: 'Cloudopslag' }], ['Facebook of Instagram', { type: 'Sociale media' }], ['Mijn wachtwoordmanager', { type: 'Wachtwoordmanager' }]].map(([name, d]) => [name, { name, ...d }]),
   wish: [['Mijn afscheid', { type: 'Uitvaart' }], ['Zorg voor mijn huisdier', { type: 'Huisdieren' }], ['Dit is voor jou', { type: 'Persoonlijke spullen' }], ['Een goed doel', { type: 'Donatie' }]].map(([title, d]) => [title, { title, ...d }]),
   instruction: [['Deze mensen eerst bellen', { when: 'Eerste week' }], ['Hier liggen mijn papieren', { when: 'Eerste week' }], ['Vaste lasten en abonnementen', { when: 'Eerste maand' }], ['Wat er met het huis moet', { when: 'Later' }]].map(([title, d]) => [title, { title, ...d }]),
   letter: ['Mijn partner', 'Mijn kinderen', 'Mijn ouders', 'Een goede vriend'].map((to) => [to, { to }]),
 };
 const startersHtml = (kind) => {
-  const key = kind === 'letter' ? 'to' : kind === 'account' ? 'name' : 'title', used = new Set(ofKind(kind).map((i) => i.data?.[key]));
+  const key = kind === 'letter' ? 'to' : 'title', used = new Set(ofKind(kind).map((i) => i.data?.[key]));
   const list = STARTERS[kind].map(([label], i) => [label, i]).filter(([label]) => !used.has(label));
   return list.length ? `<div class="starters"><span>${kind === 'letter' ? 'Begin met een brief aan' : 'Begin met'}</span>${list.map(([label, i]) => `<button type="button" data-act="item-start" data-kind="${kind}" data-i="${i}">${esc(label)}</button>`).join('')}</div>` : '';
 };
@@ -104,7 +103,7 @@ function renderCodeSetup() {
       <p>Alles wat je opschrijft, gaat op slot. Met jouw code van 20 cijfers open je het.</p>
       <ul class="af-list">
         <li>Leg pen en papier klaar. Je schrijft de cijfers zo over.</li>
-        <li>Je hebt de code nodig als je een andere telefoon of computer gebruikt.</li>
+        <li>Je vult hem maar één keer in op elk apparaat. Daarna pas weer als je uitlogt.</li>
         <li><strong>AfterFile bewaart de code niet.</strong> Ben je hem kwijt, dan kunnen we je teksten niet meer openen.</li>
       </ul>
       <button class="btn btn-primary" data-act="code-new">Maak mijn code</button>
@@ -123,24 +122,24 @@ function renderCodeSetup() {
       <form data-form="code-confirm" novalidate>
         <div class="field"><label for="cc">Heb je hem opgeschreven? Vul de laatste 4 cijfers in</label>
           <input id="cc" name="cc" class="af-code-input af-short" inputmode="numeric" autocomplete="off" maxlength="24"></div>
-        ${rememberBox()}
+        ${sharedBox()}
         ${errorHtml()}
         <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : 'Klaar, ik heb de code bewaard'}</button>
         <button type="button" class="btn btn-ghost" data-act="code-cancel">Annuleren</button></div>
       </form>
     </div>`;
 }
-// Op een telefoon of tablet staat dit vast aan: dat is bijna altijd iemands eigen apparaat. Op een computer kies je zelf.
-const rememberBox = () => `<label class="af-check"><input type="checkbox" name="remember" ${ui.rememberChoice ?? matchMedia('(pointer: coarse)').matches ? 'checked' : ''}> <span><strong>Dit is mijn eigen apparaat.</strong> Dan hoef je de code hier niet steeds in te vullen, tot je uitlogt.</span></label>`;
+// Eén keer de code per apparaat is genoeg: daarna blijft alles open tot je uitlogt. Alleen op een gedeelde computer kies je anders.
+const sharedBox = () => `<label class="af-check"><input type="checkbox" name="shared" ${ui.shared ? 'checked' : ''}> <span>Dit is een gedeelde computer. Vraag de code elke keer.</span></label>`;
 const errorHtml = () => (ui.error ? `<p class="field-error" role="alert">${esc(ui.error)}</p>` : '');
 
 function renderUnlock() {
   return `
-    ${roomHeader('code', { kicker: 'Vergrendeld', title: 'Vul je persoonlijke code in.' })}
+    ${roomHeader('code', { kicker: 'Vergrendeld', title: 'Vul één keer je code in.', sub: 'Daarna hoeft dat op dit apparaat niet meer, tot je uitlogt.' })}
     <div class="af-card af-narrow">
       <form data-form="unlock" novalidate>
         ${codeField('uc', 'De code die je hebt opgeschreven', cr.hasDigitCode(state.keyring.wrapped_key))}
-        ${rememberBox()}
+        ${sharedBox()}
         ${errorHtml()}
         <button class="btn btn-primary">Openen</button>
       </form>
@@ -170,8 +169,8 @@ export function renderCodePage() {
 
 async function finishCode(form) {
   const c = ui.code;
-  if (!form.cc.value.replace(/\D/g, '').endsWith(tail(c.code))) { ui.rememberChoice = form.remember.checked; ui.error = 'Dat klopt niet. Kijk naar het laatste blokje van 4 cijfers in je code.'; return app.render(); }
-  const remember = ui.rememberChoice = form.remember.checked;
+  if (!form.cc.value.replace(/\D/g, '').endsWith(tail(c.code))) { ui.shared = form.shared.checked; ui.error = 'Dat klopt niet. Kijk naar het laatste blokje van 4 cijfers in je code.'; return app.render(); }
+  const remember = !(ui.shared = form.shared.checked);
   ui.busy = true; ui.error = null; app.render();
   try {
     let version = 1, key;
@@ -229,9 +228,44 @@ function renderEditor(kind) {
 function details(kind, d) {
   return fieldsOf(kind, d).filter((f) => d[f.key] && KINDS[kind].head(d) !== d[f.key]).map((f) => `<div class="af-detail"><dt>${f.label}</dt><dd>${esc(d[f.key])}</dd></div>`).join('');
 }
+// ---------- accounts: één vraag per keer ----------
+const skipKey = () => `af_skip_${uid()}`; // alleen op dit apparaat, zodat een overgeslagen vraag niet terugkomt
+const skipped = () => { try { return JSON.parse(localStorage.getItem(skipKey())) || []; } catch { return []; } };
+const nextStep = () => { const have = new Set(ofKind('account').map((i) => i.data?.type)), skip = skipped(); return STEPS.find((x) => !have.has(x.type) && !skip.includes(x.type)); };
+function renderStep(step) {
+  const at = STEPS.indexOf(step), s = ui.step?.type === step.type ? ui.step : { data: {} }, have = new Set(ofKind('account').map((i) => i.data?.type));
+  const field = (f) => `<div class="field ${s.bad === f.key ? 'invalid' : ''}"><label for="s-${f.key}">${f.label}</label>${f.options
+    ? `<select id="s-${f.key}" name="${f.key}">${f.options.map((o) => `<option ${s.data[f.key] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+    : `<input id="s-${f.key}" name="${f.key}" maxlength="${f.max}" placeholder="${esc(f.placeholder || '')}" value="${esc(s.data[f.key])}" autocomplete="off" ${step.mode && f.required ? `inputmode="${step.mode}" autocapitalize="none"` : ''}>`}${f.hint && f.required ? `<div class="field-hint">${esc(f.hint)}</div>` : ''}</div>`;
+  return `<section class="step" aria-labelledby="step-title"><div class="step-bar" role="img" aria-label="Vraag ${at + 1} van ${STEPS.length}">${STEPS.map((x, i) => `<i class="${have.has(x.type) ? 'done' : i === at ? 'now' : i < at ? 'skip' : ''}"></i>`).join('')}</div>
+    <div class="step-text"><p class="step-count">Vraag ${at + 1} van ${STEPS.length}</p><h2 id="step-title" tabindex="-1">${step.title}</h2><p class="step-why">${step.why}</p></div>
+    <form data-form="step" data-type="${step.type}" novalidate>${stepFields(step).map(field).join('')}${errorHtml()}
+      <div class="step-go"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : 'Opslaan en verder'}</button><button type="button" class="btn btn-secondary" data-act="step-skip" data-type="${step.type}">Heb ik niet</button></div></form>
+    <p class="step-safe">${iconSvg('info', 16)}<span>Schrijf nooit een wachtwoord of pincode op.</span></p></section>`;
+}
+function renderStepsDone() {
+  const next = goals().find((g) => !g.done);
+  return `<section class="step step-done"><div class="step-bar" aria-hidden="true">${STEPS.map(() => '<i class="done"></i>').join('')}</div><h2 id="step-title" tabindex="-1">Mooi, dit staat er goed bij.</h2>
+    <p class="step-why">Je kunt altijd nog iets toevoegen of aanpassen.</p><div class="step-go"><a href="#" class="btn btn-primary" data-nav="${next ? next.nav : 'dashboard'}">${next ? `Verder met ${HINT[next.key]}` : 'Terug naar het huis'}</a></div></section>`;
+}
+function toStep() { app.render(); window.scrollTo(0, 0); const first = matchMedia('(pointer: fine)').matches && document.querySelector('[data-form="step"] input'); (first || document.getElementById('step-title'))?.focus({ preventScroll: true }); }
+async function saveStep(form) {
+  const step = STEPS.find((x) => x.type === form.dataset.type), fields = stepFields(step);
+  const answers = Object.fromEntries(fields.map((f) => [f.key, form.elements[f.key].value.trim()]).filter(([, v]) => v)), data = { type: step.type, name: '', ...step.set, ...answers };
+  ui.step = { type: step.type, data: answers, dirty: true }; ui.error = null;
+  if (!data[fields[0].key]) { ui.step.bad = fields[0].key; ui.error = 'Vul dit nog in, of kies "Heb ik niet".'; return app.render(); }
+  data.name = step.name(data).slice(0, 120);
+  const secret = checkFields(data);
+  if (secret) { ui.step.bad = secret.field; ui.error = `${secret.message} Dat slaan we bewust niet op. Schrijf alleen op waar iemand het kan vinden.`; return app.render(); }
+  ui.busy = true; app.render();
+  try { await putItem('account', data); ui.step = null; ui.stepsDone = !nextStep(); flashToast('Veilig opgeslagen.'); }
+  catch (err) { ui.error = /STALE_KEY/.test(err.message) ? 'Je code is op een ander apparaat vernieuwd. Vergrendel en open opnieuw met de nieuwe code.' : 'Opslaan is niet gelukt. Je antwoord staat hier nog. Probeer het opnieuw.'; }
+  ui.busy = false; if (ui.error) app.render(); else toStep();
+}
+
 export function renderKind(kind) {
   const g = gate(); if (g) return g;
-  const k = KINDS[kind], items = ofKind(kind);
+  const k = KINDS[kind], items = ofKind(kind), editing = ui.edit?.kind === kind, step = kind === 'account' && !editing ? nextStep() : null;
   const row = (i) => {
     if (!i.data) return `<div class="af-item"><div class="af-item-head"><strong>Dit onderdeel kan niet worden geopend</strong></div></div>`;
     const open = ui.open[i.id];
@@ -244,11 +278,10 @@ export function renderKind(kind) {
     </div>`;
   };
   return `
-    ${roomHeader(k.view, { kicker: k.plural, title: k.title, sub: k.sub })}
-    ${guide(kind)}
-    <div class="af-tip">${iconSvg('info', 16)}<span>${esc(k.tip)}</span></div>
-    ${ui.edit?.kind === kind ? renderEditor(kind) : `<p><button class="btn btn-primary" data-act="item-new" data-kind="${kind}">${kind === 'account' ? 'Account toevoegen' : `${k.one[0].toUpperCase()}${k.one.slice(1)} toevoegen`}</button></p>${startersHtml(kind)}`}
-    ${items.length ? items.map(row).join('') : ui.edit ? '' : `<div class="empty-state">${esc(k.empty)}</div>`}`;
+    ${roomHeader(k.view, { kicker: k.plural, title: k.title, sub: kind === 'account' && !step ? 'Wat heb je, en wat moet ermee gebeuren?' : k.sub })}
+    ${kind === 'account' && !editing ? (step ? renderStep(step) : ui.stepsDone ? renderStepsDone() : guide(kind)) : `${guide(kind)}<div class="af-tip">${iconSvg('info', 16)}<span>${esc(k.tip)}</span></div>`}
+    ${kind === 'account' && !editing ? `${items.length ? `<h2 class="af-h2">Dit staat er al</h2>${items.map(row).join('')}` : ''}<p class="step-other"><button class="btn ${step || ui.stepsDone ? 'btn-secondary' : 'btn-primary'}" data-act="item-new" data-kind="account">${step ? 'Iets anders toevoegen' : 'Account toevoegen'}</button></p>` : editing ? renderEditor(kind) : `<p><button class="btn btn-primary" data-act="item-new" data-kind="${kind}">${k.one[0].toUpperCase()}${k.one.slice(1)} toevoegen</button></p>${startersHtml(kind)}`}
+    ${kind === 'account' && !editing ? '' : items.length ? items.map(row).join('') : ui.edit ? '' : `<div class="empty-state">${esc(k.empty)}</div>`}`;
 }
 
 async function putItem(kind, data, id) {
@@ -549,8 +582,9 @@ async function migrate() {
 
 // ---------- handelingen ----------
 const twice = (id, fn) => { if (ui.confirm === id) { ui.confirm = null; return fn(); } ui.confirm = id; app.render(); };
-const editSafe = () => (ui.card?.code && !ui.card.saved ? window.confirm('Deze codekaart is nog niet opgeslagen en werkt dan niet. Toch verdergaan?') : !ui.edit?.dirty || window.confirm('Je hebt niet-opgeslagen tekst. Toch verdergaan?'));
+const editSafe = () => (ui.card?.code && !ui.card.saved ? window.confirm('Deze codekaart is nog niet opgeslagen en werkt dan niet. Toch verdergaan?') : !(ui.edit?.dirty || ui.step?.dirty) || window.confirm('Je hebt niet-opgeslagen tekst. Toch verdergaan?'));
 export { editSafe };
+const leaveEditor = () => !ui.edit?.dirty || window.confirm('Je hebt niet-opgeslagen tekst. Toch verdergaan?'); // een half ingevulde vraag blijft gewoon staan
 
 export const actions = {
   'code-new': async () => { ui.error = null; ui.code = { mode: 'setup', code: await cr.generateCode() }; app.render(); },
@@ -574,11 +608,12 @@ export const actions = {
   lock: () => { lock(); ui.remembered = false; app.render(); },
   print: () => window.print(),
   toggle: (el) => { ui.open[el.dataset.id] = !ui.open[el.dataset.id]; ui.confirm = null; app.render(); },
+  'step-skip': (el) => { try { localStorage.setItem(skipKey(), JSON.stringify([...new Set([...skipped(), el.dataset.type])])); } catch { /* privévenster: dan komt de vraag later terug */ } ui.step = null; ui.error = null; ui.stepsDone = !nextStep(); toStep(); },
   'item-new': (el) => { ui.error = null; ui.edit = { kind: el.dataset.kind, id: null, data: {} }; app.render(); },
   'item-start': (el) => { const kind = el.dataset.kind; ui.error = null; ui.edit = { kind, id: null, data: { ...STARTERS[kind][Number(el.dataset.i)][1] } }; app.render();
     [...document.querySelectorAll('[data-form="item"] input, [data-form="item"] textarea')].find((x) => !x.value)?.focus(); },
-  'item-edit': (el) => { if (!editSafe()) return; const i = state.items.find((x) => x.id === el.dataset.id); ui.error = null; ui.edit = { kind: i.kind, id: i.id, data: { ...i.data } }; app.render(); window.scrollTo(0, 0); },
-  'item-cancel': () => { if (!editSafe()) return; ui.edit = null; ui.error = null; app.render(); },
+  'item-edit': (el) => { if (!leaveEditor()) return; const i = state.items.find((x) => x.id === el.dataset.id); ui.error = null; ui.edit = { kind: i.kind, id: i.id, data: { ...i.data } }; app.render(); window.scrollTo(0, 0); },
+  'item-cancel': () => { if (!leaveEditor()) return; ui.edit = null; ui.error = null; app.render(); },
   'item-delete': (el) => twice(el.dataset.id, async () => {
     const { error } = await supabase.from('items').delete().eq('id', el.dataset.id);
     if (error) return flashToast('Verwijderen is niet gelukt.');
@@ -615,9 +650,9 @@ export const forms = {
     } catch (e) { ui.error = e instanceof cr.CodeError ? e.message : 'Openen is niet gelukt. Vernieuw de pagina en probeer het opnieuw.'; return app.render(); }
     if (cardOf(ui.card.contact.id)) app.render(); else await makeCard();
   },
-  'code-confirm': finishCode, item: saveItem, contact: saveContact, info: saveInfo,
+  'code-confirm': finishCode, item: saveItem, step: saveStep, contact: saveContact, info: saveInfo,
   unlock: async (form) => {
-    const input = form.code.value, remember = ui.rememberChoice = form.remember.checked; ui.error = null;
+    const input = form.code.value, remember = !(ui.shared = form.shared.checked); ui.error = null;
     try {
       state.key = await cr.openKeyring(input, uid(), state.keyring); ui.remembered = remember;
       if (remember) await cr.rememberKey(uid(), state.keyring.version, state.key).catch(() => { ui.remembered = false; });

@@ -47,7 +47,7 @@ app.render = () => {
 };
 app.navigate = (view) => {
   if (!content.editSafe()) return;
-  Object.assign(ui, { edit: null, error: null, confirm: null, code: null, contactForm: null, card: null, contactRemoved: false, accountMenuOpen: false, open: {}, checkoutSuccess: false, justDone: null, infoDraft: null });
+  Object.assign(ui, { edit: null, error: null, confirm: null, code: null, contactForm: null, card: null, contactRemoved: false, accountMenuOpen: false, open: {}, checkoutSuccess: false, justDone: null, infoDraft: null, step: null, stepsDone: false });
   if (view === 'admin') ui.admin = {};
   if (view === 'melden') ui.report = {};
   if (view === 'herroepen') ui.withdraw = {};
@@ -80,12 +80,14 @@ document.addEventListener('submit', (e) => {
 });
 document.addEventListener('input', (e) => { // bewaar wat je typt, ook als het scherm opnieuw wordt opgebouwd
   if (ui.edit && e.target.closest('[data-form="item"]')) { ui.edit.data[e.target.name] = e.target.value; ui.edit.dirty = true; }
+  const step = e.target.closest('[data-form="step"]');
+  if (step) ui.step = { type: step.dataset.type, data: { ...(ui.step?.data ?? {}), [e.target.name]: e.target.value }, dirty: true };
   if (e.target.matches('[data-digits]')) groupDigits(e.target);
   content.touchIdle();
 });
 document.addEventListener('toggle', (e) => { if (ui.edit && e.target.matches?.('.af-more')) ui.edit.more = e.target.open; }, true);
 document.addEventListener('change', (e) => { if (ui.edit && e.target.matches('[data-reshape]')) content.changeShape(e.target); });
-window.addEventListener('beforeunload', (e) => { if (ui.edit?.dirty || ui.code || (ui.card?.code && !ui.card.saved)) e.preventDefault(); });
+window.addEventListener('beforeunload', (e) => { if (ui.edit?.dirty || ui.step?.dirty || ui.code || (ui.card?.code && !ui.card.saved)) e.preventDefault(); });
 
 // ---------- sessie ----------
 async function startSession(user) {

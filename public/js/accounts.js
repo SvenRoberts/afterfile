@@ -59,3 +59,21 @@ export function reshape(data) {
   for (const x of ALL.filter((y) => y.options)) if (out[x.key] && !own.find((y) => y.key === x.key)?.options.includes(out[x.key])) delete out[x.key];
   return out;
 }
+
+// Eén vraag per keer: zo begin je meteen, zonder eerst te moeten kiezen. Overslaan mag altijd.
+// 'ask' verwijst naar de vragen hierboven; het eerste antwoord is nodig, het tweede niet.
+export const STEPS = [
+  { type: 'E-mail', name: () => 'Mijn e-mail', title: 'We beginnen met je e-mail.', why: 'Hier komen rekeningen en berichten binnen. Daarom helpt dit je naasten het meest.', mode: 'email',
+    ask: [['username', 'Welk e-mailadres gebruik je het meest?'], ['action', 'Wat moet er later mee gebeuren?']] },
+  { type: 'Bank', name: (d) => d.where, title: 'Dan je bank.', why: 'Zo weten je naasten wie ze moeten bellen. Een rekeningnummer hoeft niet.',
+    ask: [['where', 'Bij welke bank zit je?'], ['action', 'Wat moet er met de rekening gebeuren?']] },
+  { type: 'Verzekering', name: () => 'Uitvaartverzekering', set: { insurance_kind: 'Uitvaart' }, title: 'Heb je een uitvaartverzekering?', why: 'Dit is vaak het eerste telefoontje. Zij regelen veel voor je naasten.',
+    ask: [['where', 'Bij welke verzekeraar?'], ['papers', 'Waar ligt de polis?']] },
+  { type: 'Telefoon of computer', name: () => 'Mijn telefoon', set: { device_kind: 'Telefoon' }, title: 'Nu je telefoon.', why: 'Op je telefoon staan foto\'s, contacten en sms-codes. Je naasten willen er dus bij kunnen.',
+    ask: [['access', 'Waar kan iemand de toegangscode vinden?', 'bijv. in de envelop in mijn bureau'], ['action', 'Wat moet er met je telefoon gebeuren?']] },
+  { type: 'Sociale media', name: (d) => d.where, title: 'Gebruik je Facebook of Instagram?', why: 'Een profiel blijft staan totdat iemand er iets mee doet.',
+    ask: [['where', 'Welke gebruik je?', 'bijv. Facebook'], ['action', 'Wat moet er met je profiel gebeuren?']] },
+  { type: 'Abonnement', name: (d) => d.where, title: 'Als laatste: een abonnement.', why: 'Abonnementen lopen door totdat iemand ze opzegt. Begin met één.',
+    ask: [['where', 'Welk abonnement heb je?', 'bijv. Ziggo, Netflix of de krant'], ['action', 'Wat moet ermee gebeuren?']] },
+];
+export const stepFields = (step) => step.ask.map(([key, label, placeholder], i) => ({ ...ACCOUNT_FIELDS[step.type].find((x) => x.key === key), label, required: i === 0, ...(placeholder ? { placeholder } : {}) }));
