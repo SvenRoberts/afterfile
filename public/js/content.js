@@ -2,7 +2,7 @@
 import * as cr from './crypto.js';
 import { accountFields, reshape } from './accounts.js';
 import { checkFields } from './guard.js';
-import { renderHouse } from './house.js';
+import { renderHouse, renderMiniHouse } from './house.js';
 import { app, callFunction, codeField, dateField, emptyData, esc, flashToast, formatDate, iconSvg, pageHeader, state, supabase, ui } from './core.js';
 
 const WISH_TYPES = ['Uitvaart', 'Huisdieren', 'Persoonlijke spullen', 'Donatie', 'Sociale media', 'Overig'];
@@ -99,7 +99,7 @@ const tail = (code) => code.slice(-4);
 function renderCodeSetup() {
   const c = ui.code;
   if (!c) return `
-    ${pageHeader({ kicker: 'Persoonlijke code', title: 'Maak je persoonlijke code.' })}
+    ${roomHeader('code', { kicker: 'Persoonlijke code', title: 'Maak je persoonlijke code.' })}
     <div class="af-card af-narrow">
       <p>Alles wat je opschrijft, gaat op slot. Met jouw code van 20 cijfers open je het.</p>
       <ul class="af-list">
@@ -110,7 +110,7 @@ function renderCodeSetup() {
       <button class="btn btn-primary" data-act="code-new">Maak mijn code</button>
     </div>`;
   return `
-    ${pageHeader({ kicker: c.mode === 'rotate' ? 'Nieuwe code' : 'Persoonlijke code', title: 'Schrijf deze code over.' })}
+    ${roomHeader('code', { kicker: c.mode === 'rotate' ? 'Nieuwe code' : 'Persoonlijke code', title: 'Schrijf deze code over.' })}
     <div class="af-card af-narrow">
       <div class="af-codecard" id="codecard">
         <div class="af-codecard-top">AfterFile codekaart</div>
@@ -136,7 +136,7 @@ const errorHtml = () => (ui.error ? `<p class="field-error" role="alert">${esc(u
 
 function renderUnlock() {
   return `
-    ${pageHeader({ kicker: 'Vergrendeld', title: 'Vul je persoonlijke code in.' })}
+    ${roomHeader('code', { kicker: 'Vergrendeld', title: 'Vul je persoonlijke code in.' })}
     <div class="af-card af-narrow">
       <form data-form="unlock" novalidate>
         ${codeField('uc', 'De code die je hebt opgeschreven', cr.hasDigitCode(state.keyring.wrapped_key))}
@@ -154,7 +154,7 @@ export function renderCodePage() {
   if (ui.code) return renderCodeSetup();
   if (!state.keyring) return renderCodeSetup();
   return `
-    ${pageHeader({ kicker: 'Persoonlijke code', title: 'Jouw code.', sub: state.key ? 'Je gegevens staan open op dit apparaat.' : 'Je gegevens zijn vergrendeld.' })}
+    ${roomHeader('code', { kicker: 'Persoonlijke code', title: 'Jouw code.', sub: state.key ? 'Je gegevens staan open op dit apparaat.' : 'Je gegevens zijn vergrendeld.' })}
     ${state.key ? `<div class="af-card af-narrow"><h3>Nieuwe code maken</h3>
       <p>Kaart kwijt, of mag iemand er niet meer bij? Maak een nieuwe code. Alles wordt opnieuw versleuteld en de oude code werkt niet meer. De codekaarten van je contacten blijven werken.</p>
       ${errorHtml()}
@@ -244,7 +244,7 @@ export function renderKind(kind) {
     </div>`;
   };
   return `
-    ${pageHeader({ kicker: k.plural, title: k.title, sub: k.sub })}
+    ${roomHeader(k.view, { kicker: k.plural, title: k.title, sub: k.sub })}
     ${guide(kind)}
     <div class="af-tip">${iconSvg('info', 16)}<span>${esc(k.tip)}</span></div>
     ${ui.edit?.kind === kind ? renderEditor(kind) : `<p><button class="btn btn-primary" data-act="item-new" data-kind="${kind}">${kind === 'account' ? 'Account toevoegen' : `${k.one[0].toUpperCase()}${k.one.slice(1)} toevoegen`}</button></p>${startersHtml(kind)}`}
@@ -292,17 +292,17 @@ const ownName = () => state.personalInfo.fullName || state.account.name;
 function renderCard() {
   const c = ui.card, name = esc(c.contact.name);
   if (!c.code && !cr.canMakeCard(state.key)) return `
-    ${pageHeader({ kicker: 'Codekaart', title: `Een kaart voor ${name}.` })}
+    ${roomHeader('contacten', { kicker: 'Codekaart', title: `Een kaart voor ${name}.` })}
     <div class="af-card af-narrow"><p>Open eerst je gegevens met je eigen persoonlijke code. Dat hoeft maar één keer. Daarna maken we de kaart vanzelf.</p>
       <form data-form="card-unlock" novalidate>${codeField('ck', 'Jouw persoonlijke code', cr.hasDigitCode(state.keyring.wrapped_key))}
         ${errorHtml()}<div class="af-row"><button class="btn btn-primary">Openen en kaart maken</button><button type="button" class="btn btn-ghost" data-act="card-cancel">Later</button></div></form>
     </div>`;
   if (!c.code) return `
-    ${pageHeader({ kicker: 'Codekaart', title: `Een nieuwe kaart voor ${name}?` })}
+    ${roomHeader('contacten', { kicker: 'Codekaart', title: `Een nieuwe kaart voor ${name}?` })}
     <div class="af-card af-narrow"><p>De vorige kaart van ${name} werkt daarna niet meer.</p>${errorHtml()}
       <div class="af-row"><button class="btn btn-primary" data-act="card-make">Maak een nieuwe kaart</button><button class="btn btn-ghost" data-act="card-cancel">Annuleren</button></div></div>`;
   return `
-    ${pageHeader({ kicker: 'Codekaart', title: `Geef deze kaart aan ${name}.` })}
+    ${roomHeader('contacten', { kicker: 'Codekaart', title: `Geef deze kaart aan ${name}.` })}
     <div class="af-card af-narrow">
       <div class="af-codecard" id="codecard">
         <div class="af-codecard-top">AfterFile codekaart voor ${name}</div>
@@ -351,7 +351,7 @@ export function renderContacts() {
   if (ui.card) return renderCard();
   const list = state.contacts, f = ui.contactForm;
   return `
-    ${pageHeader({ kicker: 'Contacten', title: 'Vertrouwde contacten.', sub: 'Zij kunnen na je overlijden een melding doen en de gegevens opvragen.' })}
+    ${roomHeader('contacten', { kicker: 'Contacten', title: 'Vertrouwde contacten.', sub: 'Zij kunnen na je overlijden een melding doen en de gegevens opvragen.' })}
     ${guide('contact')}
     <div class="af-tip">${iconSvg('key', 16)}<span>Geef elk contact een eigen codekaart. Die werkt alleen samen met de link die wij sturen nadat een overlijden is gecontroleerd. Kies bij voorkeur minstens twee contacten.</span></div>
     ${list.map((c) => `<div class="af-item"><div class="af-item-head"><strong>${esc(c.name)}</strong><span class="af-badge">${esc(c.relationship || 'Contact')}</span></div>
@@ -397,7 +397,7 @@ async function saveContact(form) {
 export const infoComplete = () => !!(state.personalInfo.fullName && state.personalInfo.birthDate);
 export function renderPersonalInfo() {
   const p = ui.infoDraft ?? state.personalInfo;
-  return `${pageHeader({ kicker: 'Mijn gegevens', title: 'Wie ben je?', sub: 'We gebruiken dit alleen om een akte van overlijden met jouw account te vergelijken.' })}
+  return `${roomHeader('gegevens', { kicker: 'Mijn gegevens', title: 'Wie ben je?', sub: 'We gebruiken dit alleen om een akte van overlijden met jouw account te vergelijken.' })}
     <div class="af-card af-narrow"><form data-form="info" novalidate>
       <div class="field"><label for="pi-n">Volledige naam, zoals in je paspoort</label><input id="pi-n" name="fullName" maxlength="160" value="${esc(p.fullName)}" autocomplete="name"></div>
       <div class="field"><label id="birth-label" for="b-day">Geboortedatum</label>${dateField(p.birthDate)}</div>
@@ -436,11 +436,16 @@ function guide(key) {
   const text = !next ? 'Alles is geregeld.' : basis ? 'Je basis staat. De rest mag wanneer je wilt.' : 'Goed bezig.';
   return `<p class="guide">${iconSvg('check', 16)}<span>${text} <a href="#" data-nav="${next ? next.nav : 'overzicht'}">${next ? `${basis ? 'Misschien nog' : 'Verder met'} ${HINT[next.key]}` : 'Bekijk je overzicht'}${iconSvg('chevron-right', 14)}</a></span></p>`;
 }
+const part = (g) => ({ label: g.window, lit: g.done, nav: g.nav });
+// Kop van een onderdeel, met het kleine huis ernaast om je te oriënteren.
+function roomHeader(nav, opts) {
+  const all = goals(), door = all.find((g) => g.key === 'code');
+  return `<div class="room-head">${pageHeader(opts)}${renderMiniHouse(all.filter((g) => g !== door).map(part), part(door), nav)}</div>`;
+}
 const litCount = () => goals().filter((g) => g.done).length;
 export function renderDashboard() {
   const r = state.openReport, all = goals(), door = all.find((g) => g.key === 'code'), rooms = all.filter((g) => g !== door);
   const lit = all.filter((g) => g.done).length, next = all.find((g) => !g.done), basis = all.every((g) => g.done || g.extra);
-  const part = (g) => ({ label: g.window, lit: g.done, nav: g.nav });
   const card = (icon, title, text, nav) => `<a href="#" class="af-tile" data-nav="${nav}">${iconSvg(icon, 20)}<strong>${title}</strong><span>${text}</span></a>`;
   const first = (state.personalInfo.fullName || state.account.name).split(' ')[0];
   const last = state.rows.map((i) => i.updated_at).filter(Boolean).sort().at(-1);

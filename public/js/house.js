@@ -52,3 +52,15 @@ export function renderHouse(windows, door) {
       <rect x="268" y="554" width="104" height="13" rx="5" fill="${roof}"/><rect class="frame" x="276" y="564" width="88" height="120" rx="6" fill="${c('#8C5F7E', '#B7776A')}"/><rect class="glass" x="292" y="580" width="56" height="38" rx="5" fill="${door.lit ? '#FFD991' : glass}"/><circle cx="350" cy="640" r="6" fill="#FFE2A3"/><rect x="262" y="680" width="116" height="12" rx="5" fill="${c('#9A9CC8', '#CDBFB3')}"/>`)}
     <g aria-hidden="true">${[90, 126, 162, 198, 440, 476, 512, 548].map(flower).join('')}${dog}${woman}</g></svg>`;
 }
+
+// Het kleine huis boven elk onderdeel: laat zien waar je bent en brengt je terug naar het grote huis.
+export function renderMiniHouse(windows, door, here) {
+  const all = [...windows, door], now = all.find((w) => w.nav === here), done = all.filter((w) => w.lit).length;
+  const ring = (x, y, w, h) => `<rect class="here" x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" rx="6"/>`;
+  const win = (w, i) => { const x = 58 + (i % 3) * 32, y = 68 + Math.floor(i / 3) * 29; return `<rect x="${x}" y="${y}" width="22" height="18" rx="2.5" fill="${w.lit ? '#FFD07A' : '#2B4499'}"/><path d="M${x + 11} ${y}v18M${x} ${y + 8}h22" stroke="${w.lit ? '#FBF3E9' : '#B9C3F0'}" stroke-width="1.6"/>${w === now ? ring(x, y, 22, 18) : ''}`; };
+  return `<a href="#" class="minihouse" data-nav="dashboard" aria-label="Je bent bij ${esc(now.label)}. ${done} van de ${all.length} lampen branden. Terug naar het huis."><svg viewBox="0 0 200 168" aria-hidden="true">
+    <defs><linearGradient id="m-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A4BAE"/><stop offset=".55" stop-color="#6B7BD6"/><stop offset=".85" stop-color="#E0A9B8"/></linearGradient></defs>
+    <rect width="200" height="168" fill="url(#m-sky)"/><g fill="#3F668C"><circle cx="24" cy="112" r="21"/><circle cx="178" cy="106" r="25"/></g><path d="M24 120v28M178 118v28" stroke="#4A3E57" stroke-width="5"/><path d="M0 146Q100 139 200 146V168H0Z" fill="#4F8F96"/><path d="M90 144h20l12 24H78Z" fill="#B5A9C0"/>
+    <path d="M131 52V24h11v30z" fill="#A06A78"/><rect x="46" y="54" width="108" height="92" fill="#D5DBF7"/><path d="M36 56L100 20L164 56Z" fill="#213A8A" stroke="#213A8A" stroke-width="5" stroke-linejoin="round"/>
+    ${windows.map(win).join('')}<rect x="90" y="121" width="20" height="25" rx="2" fill="#9A6478"/><rect x="94" y="125" width="12" height="8" rx="1.5" fill="${door.lit ? '#FFD991' : '#2B4499'}"/>${door === now ? ring(90, 121, 20, 25) : ''}</svg><span>Naar het huis</span></a>`;
+}
