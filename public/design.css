@@ -23,12 +23,16 @@ h1, h2, h3, .page-header h1 { font-family: var(--display); text-wrap: balance; }
 .house { display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto; overflow: visible; }
 .house text { font: 600 25px 'Inter', sans-serif; fill: #1B2A5E; text-anchor: middle; }
 .house a { cursor: pointer; outline: none; } .house a .frame, .house a .glass { transition: filter .15s; } .house a:hover .glass { filter: brightness(1.18); } .house a.lit:hover .glass { filter: brightness(1.05); } .house a:hover text { text-decoration: underline; } .house a:focus-visible .frame { stroke: #F2A93B; stroke-width: 7; }
+.woman { pointer-events: none; }
 /* De hond slaapt en ademt. Eens in de veertien tellen kijkt hij even op en kwispelt hij. Wie beweging op zijn apparaat uitzet, ziet hem gewoon slapen. */
 .dog-open { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .dog-body { transform-origin: 82px 24px; animation: dog-breathe 3.5s ease-in-out infinite; } .dog-head { transform-origin: 44px -8px; animation: dog-look 14s ease-in-out infinite; } .dog-tail { transform-origin: 150px 0; animation: dog-wag 14s ease-in-out infinite; }
+  .woman-head { transform-origin: 728px 1040px; animation: woman-nod 11s ease-in-out infinite; } .steam { animation: steam 3.2s ease-in-out infinite; } .steam.late { animation-delay: -1.6s; }
   .dog-ear { transform-origin: 38px -46px; animation: dog-ear 14s ease-in-out infinite; } .dog-shut { animation: dog-shut 14s linear infinite; } .dog-open { animation: dog-open 14s linear infinite; }
 }
+@keyframes woman-nod { 0%, 40%, 70%, 100% { transform: none; } 48%, 62% { transform: rotate(-4deg); } }
+@keyframes steam { 0% { transform: translateY(8px); opacity: 0; } 45% { opacity: .75; } 100% { transform: translateY(-12px); opacity: 0; } }
 @keyframes dog-breathe { 50% { transform: scaleY(1.035); } }
 @keyframes dog-look { 0%, 28%, 62%, 100% { transform: none; } 34%, 42% { transform: translate(-2px, -15px) rotate(7deg); } 46%, 55% { transform: translate(0, -14px) rotate(-3deg); } }
 @keyframes dog-wag { 0%, 36%, 57%, 100% { transform: none; } 38%, 42%, 46%, 50%, 54% { transform: rotate(15deg); } 40%, 44%, 48%, 52% { transform: rotate(-13deg); } }
