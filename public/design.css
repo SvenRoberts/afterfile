@@ -97,8 +97,9 @@ h1, h2, h3, .page-header h1 { font-family: var(--display); text-wrap: balance; }
   .hb > .hb-play { left: 50%; transform: translateX(-50%); bottom: auto; top: calc(min(100vw - 40px, 520px) * 4 / 3 - 47px); min-height: 40px; padding: 0 16px 0 12px; font-size: 15px; }
   .hb.playing > p, .hb.playing > .hb-go { visibility: visible; }
 }
-.room-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; } .room-head .page-header { flex: 1; min-width: 0; }
-.minihouse { flex: none; width: 150px; text-align: center; font-size: 15px; font-weight: 600; color: var(--color-primary); text-decoration: none; } .minihouse svg { display: block; width: 100%; height: auto; border-radius: 16px; transition: transform .15s; } .minihouse span { display: block; margin-top: 7px; } .minihouse:hover { text-decoration: none; } .minihouse:hover svg { transform: translateY(-2px); } .minihouse .here { fill: none; stroke: #FF7A1A; stroke-width: 5; }
+.room-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 26px; } .room-head .page-header { flex: 1; min-width: 0; margin-bottom: 0; }
+.minihouse { position: relative; flex: none; width: 148px; border-radius: 18px; overflow: hidden; line-height: 0; text-decoration: none; transition: transform .15s, box-shadow .15s; } .minihouse > svg { display: block; width: 100%; height: auto; } .minihouse:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(22,34,79,.18); text-decoration: none; }
+.minihouse span { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; padding: 0 13px 0 8px; height: 29px; border-radius: 9px; background: #fff; color: #16224F; font: 600 15px/1 var(--display); box-shadow: 0 2px 0 rgba(27,42,94,.16); } .minihouse span svg { width: 14px; height: 14px; } .minihouse:hover span { background: #FFD98A; } .minihouse .here { fill: none; stroke: #FF7A1A; stroke-width: 5; }
 /* Goed leesbaar en makkelijk te raken, ook als je ogen of handen wat minder meewerken. */
 .field label { font-size: 16px; } .field input, .field select, .field textarea { font-size: 17px; min-height: 50px; } .field-hint, .af-note { font-size: 15px; line-height: 1.5; }
 .af-check { font-size: 16px; line-height: 1.45; } .af-check input { width: 24px; height: 24px; margin-top: 0; } p.field-error, .af-card p.field-error { font-size: 16px; }
@@ -110,6 +111,6 @@ h1, h2, h3, .page-header h1 { font-family: var(--display); text-wrap: balance; }
   .af-form-actions, .af-card form > .btn, .af-card form > .af-row > .btn { width: 100%; justify-content: center; text-align: center; } .af-code { font-size: 23px; } .field input.af-code-input:not(.af-short) { font-size: 18px; letter-spacing: 0; padding-left: 12px; padding-right: 8px; }
   .summary-ref, .summary-ref + .summary-divider { display: none; }
   .topnav-inner { padding-left: 10px; padding-right: 10px; } .topnav .nav-link { padding-left: 5px; padding-right: 5px; font-size: 14.5px; letter-spacing: -.01em; } .topnav-links { justify-content: space-between; gap: 0; flex-wrap: wrap; }
-  .room-head { gap: 14px; } .minihouse { width: 112px; font-size: 14.5px; } .minihouse svg { border-radius: 13px; }
+  .room-head { gap: 14px; } .minihouse { width: 116px; border-radius: 15px; } .minihouse span { bottom: 6px; height: 27px; padding: 0 11px 0 6px; }
 }
 @media print { .minihouse { display: none; } }
