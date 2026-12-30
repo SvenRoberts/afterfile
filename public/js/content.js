@@ -3,7 +3,7 @@ import * as cr from './crypto.js';
 import { accountFields, reshape } from './accounts.js';
 import { checkFields } from './guard.js';
 import { renderHouse } from './house.js';
-import { app, callFunction, emptyData, esc, flashToast, formatDate, iconSvg, pageHeader, state, supabase, toIsoDate, toNlDate, ui } from './core.js';
+import { app, callFunction, codeField, dateField, emptyData, esc, flashToast, formatDate, iconSvg, pageHeader, state, supabase, ui } from './core.js';
 
 const WISH_TYPES = ['Uitvaart', 'Huisdieren', 'Persoonlijke spullen', 'Donatie', 'Sociale media', 'Overig'];
 
@@ -95,22 +95,22 @@ export function touchIdle() { // na 30 minuten zonder activiteit vergrendelen, t
 }
 
 // ---------- persoonlijke code ----------
-const tail = (code) => code.replace(/-/g, '').slice(-8);
+const tail = (code) => code.slice(-4);
 function renderCodeSetup() {
   const c = ui.code;
   if (!c) return `
     ${pageHeader({ kicker: 'Persoonlijke code', title: 'Maak je persoonlijke code.' })}
     <div class="af-card af-narrow">
-      <p>Alles wat je vastlegt, gaat op slot met één code. Jij opent het met deze code. Voor je naasten maak je straks een eigen codekaart.</p>
+      <p>Alles wat je opschrijft, gaat op slot. Met jouw code van 20 cijfers open je het.</p>
       <ul class="af-list">
-        <li>Je krijgt een kaart met de code, om te printen of over te schrijven.</li>
-        <li>Je hebt hem nodig als je op een nieuw apparaat inlogt.</li>
-        <li><strong>AfterFile bewaart de code niet.</strong> Ben je hem kwijt, dan kunnen we je teksten niet terughalen.</li>
+        <li>Leg pen en papier klaar. Je schrijft de cijfers zo over.</li>
+        <li>Je hebt de code nodig als je een andere telefoon of computer gebruikt.</li>
+        <li><strong>AfterFile bewaart de code niet.</strong> Ben je hem kwijt, dan kunnen we je teksten niet meer openen.</li>
       </ul>
       <button class="btn btn-primary" data-act="code-new">Maak mijn code</button>
     </div>`;
   return `
-    ${pageHeader({ kicker: c.mode === 'rotate' ? 'Nieuwe code' : 'Persoonlijke code', title: 'Bewaar deze code goed.' })}
+    ${pageHeader({ kicker: c.mode === 'rotate' ? 'Nieuwe code' : 'Persoonlijke code', title: 'Schrijf deze code over.' })}
     <div class="af-card af-narrow">
       <div class="af-codecard" id="codecard">
         <div class="af-codecard-top">AfterFile codekaart</div>
@@ -118,19 +118,20 @@ function renderCodeSetup() {
         <p>Van: ${esc(state.personalInfo.fullName || state.account.name)}<br>Gemaakt op: ${esc(formatDate(new Date()))}</p>
         <p class="af-codecard-help">Voor naasten: ga naar afterfile.nl, kies "Voor naasten" en meld het overlijden. Na controle ontvang je een link. Met deze code open je de gegevens. AfterFile vraagt nooit om deze code.</p>
       </div>
-      <div class="af-row"><button class="btn btn-secondary btn-sm" data-act="code-print">Kaart printen</button><button class="btn btn-secondary btn-sm" data-act="code-copy">Kopiëren</button></div>
-      <p class="af-note">Bewaar de kaart op minstens twee plekken, bijvoorbeeld thuis bij je papieren en bij je testament. Mail hem niet. Je vertrouwde contacten krijgen een eigen kaart; die maak je bij Contacten.</p>
+      <div class="af-row"><button class="btn btn-secondary btn-sm" data-act="code-print">Printen</button><button class="btn btn-secondary btn-sm" data-act="code-copy">Kopiëren</button></div>
+      <p class="af-note">Geen printer? Overschrijven op papier is prima. Bewaar het bij je belangrijke papieren, het liefst op twee plekken. Mail de code niet.</p>
       <form data-form="code-confirm" novalidate>
-        <div class="field"><label for="cc">Ter controle: typ de laatste 8 tekens van je code</label>
-          <input id="cc" name="cc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"></div>
+        <div class="field"><label for="cc">Heb je hem opgeschreven? Vul de laatste 4 cijfers in</label>
+          <input id="cc" name="cc" class="af-code-input af-short" inputmode="numeric" autocomplete="off" maxlength="24"></div>
         ${rememberBox()}
         ${errorHtml()}
-        <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : 'Ik heb de code bewaard'}</button>
+        <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : 'Klaar, ik heb de code bewaard'}</button>
         <button type="button" class="btn btn-ghost" data-act="code-cancel">Annuleren</button></div>
       </form>
     </div>`;
 }
-const rememberBox = () => `<label class="af-check"><input type="checkbox" name="remember"> <span>Onthoud op dit apparaat tot ik uitlog. Doe dit alleen op je eigen apparaat.</span></label>`;
+// Op een telefoon of tablet staat dit vast aan: dat is bijna altijd iemands eigen apparaat. Op een computer kies je zelf.
+const rememberBox = () => `<label class="af-check"><input type="checkbox" name="remember" ${ui.rememberChoice ?? matchMedia('(pointer: coarse)').matches ? 'checked' : ''}> <span><strong>Dit is mijn eigen apparaat.</strong> Dan hoef je de code hier niet steeds in te vullen, tot je uitlogt.</span></label>`;
 const errorHtml = () => (ui.error ? `<p class="field-error" role="alert">${esc(ui.error)}</p>` : '');
 
 function renderUnlock() {
@@ -138,9 +139,7 @@ function renderUnlock() {
     ${pageHeader({ kicker: 'Vergrendeld', title: 'Vul je persoonlijke code in.' })}
     <div class="af-card af-narrow">
       <form data-form="unlock" novalidate>
-        <div class="field"><label for="uc">Persoonlijke code</label>
-          <input id="uc" name="code" class="af-code-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autofocus>
-          <div class="field-hint">Hoofdletters en streepjes maken niet uit. De code verlaat je apparaat niet.</div></div>
+        ${codeField('uc', 'De code die je hebt opgeschreven', cr.hasDigitCode(state.keyring.wrapped_key))}
         ${rememberBox()}
         ${errorHtml()}
         <button class="btn btn-primary">Openen</button>
@@ -171,8 +170,8 @@ export function renderCodePage() {
 
 async function finishCode(form) {
   const c = ui.code;
-  if (form.cc.value.toUpperCase().replace(/[\s-]/g, '') !== tail(c.code)) { ui.error = 'Dat klopt niet. Kijk op je kaart en typ de laatste 8 tekens.'; return app.render(); }
-  const remember = form.remember.checked;
+  if (!form.cc.value.replace(/\D/g, '').endsWith(tail(c.code))) { ui.rememberChoice = form.remember.checked; ui.error = 'Dat klopt niet. Kijk naar het laatste blokje van 4 cijfers in je code.'; return app.render(); }
+  const remember = ui.rememberChoice = form.remember.checked;
   ui.busy = true; ui.error = null; app.render();
   try {
     let version = 1, key;
@@ -211,13 +210,18 @@ function renderEditor(kind) {
     ${f.options ? `<select id="f-${f.key}" name="${f.key}" ${f.reshape ? 'data-reshape' : ''}>${f.options.map((o) => `<option value="${esc(o)}" ${val(e.data, f) === o ? 'selected' : ''}>${esc(o || 'Maak een keuze')}</option>`).join('')}</select>`
       : f.long ? `<textarea id="f-${f.key}" name="${f.key}" rows="${f.tall ? 16 : 6}" maxlength="${f.max}" placeholder="${esc(f.placeholder || '')}">${esc(val(e.data, f))}</textarea>`
       : `<input id="f-${f.key}" name="${f.key}" maxlength="${f.max}" placeholder="${esc(f.placeholder || '')}" value="${esc(val(e.data, f))}" autocomplete="off">`}${f.hint ? `<div class="field-hint">${esc(f.hint)}</div>` : ''}</div>`;
+  // Accounts hebben veel vragen. De belangrijkste staan er meteen, de rest zit achter één knop.
+  const all = fieldsOf(kind, e.data), first = kind === 'account' ? new Set(['type', 'name', all[2].key, 'action', 'notes']) : null;
+  const shown = first ? all.filter((f) => first.has(f.key)) : all, more = all.filter((f) => !shown.includes(f));
+  const open = ui.edit.more || more.some((f) => e.bad === f.key || val(e.data, f));
   return `
     <div class="af-card">
       <h3>${e.id ? 'Aanpassen' : `Nieuwe ${k.one}`.replace('Nieuwe account', 'Nieuw account')}</h3>
       <form data-form="item" data-kind="${kind}" novalidate>
-        ${fieldsOf(kind, e.data).map(field).join('')}
+        ${shown.map(field).join('')}
+        ${more.length ? `<details class="af-more" ${open ? 'open' : ''}><summary>Meer invullen <span class="af-opt">(hoeft niet)</span>${iconSvg('chevron-down', 18)}</summary>${more.map(field).join('')}</details>` : ''}
         ${errorHtml()}
-        <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : 'Versleuteld opslaan'}</button>
+        <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>${ui.busy ? 'Bezig…' : 'Opslaan'}</button>
         <button type="button" class="btn btn-ghost" data-act="item-cancel">Annuleren</button></div>
       </form>
     </div>`;
@@ -275,7 +279,7 @@ async function saveItem(form) {
   if (secret) { e.bad = secret.field; ui.error = `${secret.message} Dat slaan we bewust niet op. Haal het weg en schrijf op waar iemand het kan vinden. Klopt dit niet, formuleer het dan iets anders.`; return app.render(); }
   ui.busy = true; app.render();
   const before = litCount();
-  try { const id = await putItem(kind, data, e.id); ui.edit = null; ui.open = { [id]: true }; const now = litCount(); if (now > before) { ui.justDone = kind; window.scrollTo(0, 0); } flashToast('Versleuteld opgeslagen.'); }
+  try { const id = await putItem(kind, data, e.id); ui.edit = null; ui.open = { [id]: true }; const now = litCount(); if (now > before) { ui.justDone = kind; window.scrollTo(0, 0); } flashToast('Veilig opgeslagen.'); }
   catch (err) {
     if (/STALE_KEY/.test(err.message)) { ui.error = 'Je code is op een ander apparaat vernieuwd. Kopieer je tekst, vergrendel en open opnieuw met de nieuwe code.'; }
     else ui.error = err.message === 'TOO_LONG' ? 'Deze tekst is te lang. Verdeel hem over meerdere onderdelen.' : 'Opslaan is niet gelukt. Je tekst staat hier nog. Probeer het opnieuw.';
@@ -290,9 +294,7 @@ function renderCard() {
   if (!c.code && !cr.canMakeCard(state.key)) return `
     ${pageHeader({ kicker: 'Codekaart', title: `Een kaart voor ${name}.` })}
     <div class="af-card af-narrow"><p>Open eerst je gegevens met je eigen persoonlijke code. Dat hoeft maar één keer. Daarna maken we de kaart vanzelf.</p>
-      <form data-form="card-unlock" novalidate><div class="field"><label for="ck">Jouw persoonlijke code</label>
-        <input id="ck" name="code" class="af-code-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
-        <div class="field-hint">De code verlaat je apparaat niet.</div></div>
+      <form data-form="card-unlock" novalidate>${codeField('ck', 'Jouw persoonlijke code', cr.hasDigitCode(state.keyring.wrapped_key))}
         ${errorHtml()}<div class="af-row"><button class="btn btn-primary">Openen en kaart maken</button><button type="button" class="btn btn-ghost" data-act="card-cancel">Later</button></div></form>
     </div>`;
   if (!c.code) return `
@@ -362,11 +364,12 @@ export function renderContacts() {
     <div class="af-card"><h3>Contact toevoegen</h3><form data-form="contact" novalidate>
       <div class="field"><label for="c-name">Naam</label><input id="c-name" name="name" maxlength="120" value="${esc(f?.name)}" autocomplete="off"></div>
       <div class="field"><label for="c-email">E-mailadres</label><input id="c-email" name="email" type="email" maxlength="254" value="${esc(f?.email)}" autocomplete="off"></div>
-      <div class="field"><label for="c-rel">Relatie <span class="af-opt">(optioneel)</span></label><input id="c-rel" name="relationship" maxlength="80" placeholder="bijv. partner, kind, executeur" value="${esc(f?.relationship)}" autocomplete="off"></div>
+      <div class="field"><label for="c-rel">Wie is dit van jou? <span class="af-opt">(optioneel)</span></label><select id="c-rel" name="relationship"><option value="">Maak een keuze</option>${RELATIONS.map((x) => `<option ${f?.relationship === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       ${errorHtml()}<p class="af-note">In de volgende stap maken we de codekaart en kun je hem meteen versturen.</p>
       <div class="af-row"><button class="btn btn-primary" ${ui.busy ? 'disabled' : ''}>Contact opslaan</button>${list.length ? '<button type="button" class="btn btn-ghost" data-act="contact-cancel">Annuleren</button>' : ''}</div></form></div>`
     : '<p><button class="btn btn-primary" data-act="contact-new">Contact toevoegen</button></p>'}`;
 }
+const RELATIONS = ['Partner', 'Kind', 'Ouder', 'Broer of zus', 'Ander familielid', 'Vriend of vriendin', 'Executeur', 'Notaris of adviseur'];
 const markInvited = (id) => { const c = state.contacts.find((x) => x.id === id); if (c) c.invited_at = new Date().toISOString(); };
 async function invite(id) { // uitleg zonder code
   const r = await callFunction('invite-contact', { contact_id: id });
@@ -393,23 +396,24 @@ async function saveContact(form) {
 // ---------- mijn gegevens ----------
 export const infoComplete = () => !!(state.personalInfo.fullName && state.personalInfo.birthDate);
 export function renderPersonalInfo() {
-  const p = state.personalInfo;
+  const p = ui.infoDraft ?? state.personalInfo;
   return `${pageHeader({ kicker: 'Mijn gegevens', title: 'Wie ben je?', sub: 'We gebruiken dit alleen om een akte van overlijden met jouw account te vergelijken.' })}
     <div class="af-card af-narrow"><form data-form="info" novalidate>
       <div class="field"><label for="pi-n">Volledige naam, zoals in je paspoort</label><input id="pi-n" name="fullName" maxlength="160" value="${esc(p.fullName)}" autocomplete="name"></div>
-      <div class="field"><label for="pi-b">Geboortedatum</label><input id="pi-b" name="birthDate" inputmode="numeric" placeholder="DD-MM-JJJJ" value="${esc(toNlDate(p.birthDate))}" autocomplete="bday"></div>
+      <div class="field"><label id="birth-label" for="b-day">Geboortedatum</label>${dateField(p.birthDate)}</div>
       ${errorHtml()}<button class="btn btn-primary">Opslaan</button></form>
       <p class="af-note">Deze twee gegevens kan AfterFile lezen. Een kopie van je paspoort vragen we niet.</p></div>`;
 }
 async function saveInfo(form) {
-  const fullName = form.fullName.value.trim(), iso = toIsoDate(form.birthDate.value.trim().replace(/[/.]/g, '-'));
+  const fullName = form.fullName.value.trim(), part = (n) => form.elements[n].value, iso = `${part('year')}-${part('month')}-${part('day')}`;
   const d = new Date(`${iso}T00:00:00Z`); ui.error = null;
-  state.personalInfo = { fullName, birthDate: iso };
+  ui.infoDraft = { fullName, birthDate: iso };
   if (!fullName) ui.error = 'Vul je volledige naam in.';
-  else if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || isNaN(d) || d.toISOString().slice(0, 10) !== iso || d > new Date() || d.getUTCFullYear() < 1900) ui.error = 'Vul een geldige geboortedatum in, bijvoorbeeld 09-04-1961.';
+  else if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || isNaN(d) || d.toISOString().slice(0, 10) !== iso || d > new Date() || d.getUTCFullYear() < 1900) ui.error = part('year') && part('month') && part('day') ? 'Deze datum bestaat niet. Kijk de dag en de maand nog eens na.' : 'Kies een dag, een maand en een jaar.';
   if (ui.error) return app.render();
   const { error } = await supabase.from('profiles').update({ full_name: fullName, birth_date: iso }).eq('id', uid());
   if (error) { ui.error = 'Opslaan is niet gelukt.'; return app.render(); }
+  state.personalInfo = ui.infoDraft; ui.infoDraft = null;
   flashToast('Opgeslagen.'); state.view = 'dashboard'; app.render();
 }
 
@@ -608,7 +612,7 @@ export const forms = {
   },
   'code-confirm': finishCode, item: saveItem, contact: saveContact, info: saveInfo,
   unlock: async (form) => {
-    const input = form.code.value, remember = form.remember.checked; ui.error = null;
+    const input = form.code.value, remember = ui.rememberChoice = form.remember.checked; ui.error = null;
     try {
       state.key = await cr.openKeyring(input, uid(), state.keyring); ui.remembered = remember;
       if (remember) await cr.rememberKey(uid(), state.keyring.version, state.key).catch(() => { ui.remembered = false; });

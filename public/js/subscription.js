@@ -44,12 +44,12 @@ export function renderSubscription() {
     ...dateRows,
   ].map(r => `
     <div style="${metaRowStyle}">
-      <span style="font-size:13px;color:var(--color-text-muted);">${r.label}</span>
-      <span style="font-size:13px;font-weight:600;color:#0F1222;">${r.val}</span>
+      <span style="font-size:15px;color:var(--color-text-muted);">${r.label}</span>
+      <span style="font-size:15px;font-weight:600;color:#0F1222;">${r.val}</span>
     </div>`).join('');
 
   const statusBadge = isCanceling
-    ? `<span style="display:inline-flex;align-items:center;gap:5px;background:#FFF3CD;color:#92640A;font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;margin-left:10px;">Opgezegd</span>`
+    ? `<span style="display:inline-flex;align-items:center;gap:5px;background:#FFF3CD;color:#92640A;font-size:14.5px;font-weight:700;padding:3px 10px;border-radius:20px;margin-left:10px;">Opgezegd</span>`
     : '';
 
   // Facturatiemethode rij (met schakeloptie)
@@ -63,20 +63,20 @@ export function renderSubscription() {
     <div style="${metaRowStyle}">
       <span style="display:flex;flex-direction:column;gap:3px;">
         <span style="display:flex;align-items:center;gap:7px;">
-          <span style="font-size:13px;color:var(--color-text-muted);">${billingLabel}</span>
-          ${isTrialing ? `<span style="font-size:10px;font-weight:700;background:rgba(47,93,217,.1);color:#2F5DD9;padding:2px 7px;border-radius:20px;">Proefperiode</span>` : ''}
+          <span style="font-size:15px;color:var(--color-text-muted);">${billingLabel}</span>
+          ${isTrialing ? `<span style="font-size:14.5px;font-weight:700;background:rgba(47,93,217,.1);color:#2F5DD9;padding:2px 7px;border-radius:20px;">Proefperiode</span>` : ''}
         </span>
-        ${ui.confirm === 'periode' ? `<span style="font-size:12px;color:var(--color-text-muted);">${switchTarget === 'year' ? 'We schrijven direct het jaarbedrag af, min wat je voor deze maand nog tegoed hebt.' : 'Je tegoed van dit jaar verrekenen we met de komende maanden.'}</span>` : ''}
-        ${pendingBillingPeriod ? `<span style="font-size:11px;color:var(--color-text-muted);">Wordt ${pendingLabel} na volgende verlenging</span>` : ''}
+        ${ui.confirm === 'periode' ? `<span style="font-size:14.5px;color:var(--color-text-muted);">${switchTarget === 'year' ? 'We schrijven direct het jaarbedrag af, min wat je voor deze maand nog tegoed hebt.' : 'Je tegoed van dit jaar verrekenen we met de komende maanden.'}</span>` : ''}
+        ${pendingBillingPeriod ? `<span style="font-size:14.5px;color:var(--color-text-muted);">Wordt ${pendingLabel} na volgende verlenging</span>` : ''}
       </span>
       ${!pendingBillingPeriod ? `<button class="btn btn-secondary btn-sm" data-action="switch-billing-period" data-period="${switchTarget}"
-        style="font-size:11px;padding:3px 10px;border-radius:5px;" ${ui.billingPeriodSwitching ? 'disabled' : ''}>
+        style="font-size:14.5px;padding:3px 10px;border-radius:5px;" ${ui.billingPeriodSwitching ? 'disabled' : ''}>
         ${ui.billingPeriodSwitching ? 'Bezig…' : ui.confirm === 'periode' ? 'Zeker weten? Klik nogmaals' : switchLabel}
       </button>` : `<button class="btn btn-secondary btn-sm" data-action="cancel-billing-switch"
-        style="font-size:11px;padding:3px 10px;border-radius:5px;">Annuleren</button>`}
+        style="font-size:14.5px;padding:3px 10px;border-radius:5px;">Annuleren</button>`}
     </div>` : `
     <div style="${metaRowStyle}">
-      <span style="font-size:13px;color:var(--color-text-muted);">${billingLabel}</span>
+      <span style="font-size:15px;color:var(--color-text-muted);">${billingLabel}</span>
     </div>`;
 
   const refDiscount = (state.account && state.account.referralDiscountPct) || 0;
@@ -87,25 +87,25 @@ export function renderSubscription() {
 
   const priceDisplay = plan === 'basis'
     ? `<div style="font-size:24px;font-weight:700;color:#2F5DD9;letter-spacing:-.02em;">${esc(planData.price)}</div>
-       <div style="font-size:12px;color:var(--color-text-muted);">${esc(planData.period)}</div>`
+       <div style="font-size:14.5px;color:var(--color-text-muted);">${esc(planData.period)}</div>`
     : refDiscount > 0
-      ? `<div style="font-size:14px;color:var(--color-text-muted);text-decoration:line-through;line-height:1;">${billingPeriod === 'month' ? '€3,95' : '€39,95'}</div>
+      ? `<div style="font-size:15px;color:var(--color-text-muted);text-decoration:line-through;line-height:1;">${billingPeriod === 'month' ? '€3,95' : '€39,95'}</div>
          <div style="font-size:24px;font-weight:700;color:#2F5DD9;letter-spacing:-.02em;">€${billingPeriod === 'month' ? discountedMonthly : discountedYearly}</div>
-         <div style="font-size:12px;color:var(--color-text-muted);">${billingPeriod === 'month' ? '/ maand' : '/ jaar'}</div>
-         <div style="font-size:11px;font-weight:700;color:#22C55E;margin-top:2px;">${refDiscount}% ref korting</div>`
+         <div style="font-size:14.5px;color:var(--color-text-muted);">${billingPeriod === 'month' ? '/ maand' : '/ jaar'}</div>
+         <div style="font-size:14.5px;font-weight:700;color:#22C55E;margin-top:2px;">${refDiscount}% ref korting</div>`
       : `<div style="font-size:24px;font-weight:700;color:#2F5DD9;letter-spacing:-.02em;">${billingPeriod === 'month' ? '€3,95' : '€39,95'}</div>
-         <div style="font-size:12px;color:var(--color-text-muted);">${billingPeriod === 'month' ? '/ maand' : '/ jaar'}</div>`;
+         <div style="font-size:14.5px;color:var(--color-text-muted);">${billingPeriod === 'month' ? '/ maand' : '/ jaar'}</div>`;
 
   const planCard = `
     <div style="background:#fff;border:1px solid rgba(47,93,217,.22);border-radius:8px;padding:24px 28px;margin-bottom:20px;max-width:520px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px;">
         <div>
-          <div style="font-size:11px;font-weight:700;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Huidig pakket</div>
+          <div style="font-size:14.5px;font-weight:700;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;">Huidig pakket</div>
           <div style="display:flex;align-items:center;gap:0;">
             <span style="font-size:22px;font-weight:700;color:#0F1222;letter-spacing:-.02em;">${esc(planData.name)}</span>
             ${statusBadge}
           </div>
-          <div style="font-size:13px;color:var(--color-text-muted);margin-top:2px;">${billingPeriod === 'month' ? 'Maandelijks gefactureerd' : 'Jaarlijks gefactureerd, bespaar 16%'}</div>
+          <div style="font-size:15px;color:var(--color-text-muted);margin-top:2px;">${billingPeriod === 'month' ? 'Maandelijks gefactureerd' : 'Jaarlijks gefactureerd, bespaar 16%'}</div>
         </div>
         <div style="text-align:right;flex-shrink:0;">
           ${priceDisplay}
@@ -119,9 +119,9 @@ export function renderSubscription() {
     const upgradeCard = `
       <div style="background:linear-gradient(135deg,#2F5DD9 0%,#7A4DF0 100%);border-radius:8px;padding:24px 28px;max-width:520px;color:#fff;">
         <div style="font-size:16px;font-weight:700;margin-bottom:4px;">Upgrade naar Compleet</div>
-        <div style="font-size:13px;opacity:.8;margin-bottom:18px;">${esc(compleetData.billing)}</div>
+        <div style="font-size:15px;opacity:.8;margin-bottom:18px;">${esc(compleetData.billing)}</div>
         <ul style="list-style:none;margin:0 0 22px;padding:0;display:flex;flex-direction:column;gap:7px;">
-          ${compleetData.features.map(f => `<li style="font-size:13px;display:flex;align-items:flex-start;gap:8px;opacity:.92;">${iconSvg('check', 13)}<span>${esc(f)}</span></li>`).join('')}
+          ${compleetData.features.map(f => `<li style="font-size:15px;display:flex;align-items:flex-start;gap:8px;opacity:.92;">${iconSvg('check', 13)}<span>${esc(f)}</span></li>`).join('')}
         </ul>
         <div class="af-row">${[['year', '€39,95 per jaar'], ['month', '€3,95 per maand']].map(([k, label]) => `<button class="btn" style="background:#fff;color:#2F5DD9;" data-action="upgrade-plan" data-period="${k}" ${ui.checkoutRedirecting ? 'disabled' : ''}>${ui.checkoutRedirecting ? 'Bezig…' : `Kies ${label}`}</button>`).join('')}</div>
       </div>
@@ -137,8 +137,8 @@ export function renderSubscription() {
   if (isCanceling) {
     cancelSection = `
       <div style="background:#FFF9EC;border:1px solid #F5C842;border-radius:8px;padding:20px 24px;max-width:520px;">
-        <div style="font-size:14px;font-weight:700;color:#92640A;margin-bottom:6px;">Je abonnement is opgezegd</div>
-        <div style="font-size:13px;color:#A07830;line-height:1.65;">
+        <div style="font-size:15px;font-weight:700;color:#92640A;margin-bottom:6px;">Je abonnement is opgezegd</div>
+        <div style="font-size:15px;color:#A07830;line-height:1.65;">
           ${hasEnd ? `Je houdt toegang tot en met <strong>${periodEnd}</strong>.` : 'Je houdt toegang tot het einde van de betaalde periode.'}
         </div>
       </div>`;
@@ -146,7 +146,7 @@ export function renderSubscription() {
     cancelSection = `
       <div style="background:#fff;border:1px solid rgba(232,72,72,.3);border-radius:8px;padding:24px 28px;max-width:520px;">
         <div style="font-size:16px;font-weight:700;color:#0F1222;margin-bottom:10px;">Weet je het zeker?</div>
-        <div style="font-size:13px;color:#4A5568;line-height:1.7;margin-bottom:22px;">
+        <div style="font-size:15px;color:#4A5568;line-height:1.7;margin-bottom:22px;">
           Je abonnement stopt aan het einde van de betaalde periode${hasEnd ? ` (<strong>${periodEnd}</strong>)` : ''}.
           Je behoudt tot die datum gewoon toegang tot al je gegevens.
         </div>
@@ -183,9 +183,9 @@ export function renderInvite() {
   const referralNames = (state.account && state.account.referralNames) || [];
   const referralNamesHtml = referralNames.length > 0
     ? `<div style="margin-top:16px;border-top:1px solid rgba(47,93,217,.12);padding-top:14px;">
-        <div style="font-size:11px;font-weight:700;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Mijn refs</div>
+        <div style="font-size:14.5px;font-weight:700;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Mijn refs</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
-          ${referralNames.map(n => `<span style="background:rgba(47,93,217,.07);border:1px solid rgba(47,93,217,.18);border-radius:20px;padding:3px 10px;font-size:12px;color:#0F1222;">${esc(n)}</span>`).join('')}
+          ${referralNames.map(n => `<span style="background:rgba(47,93,217,.07);border:1px solid rgba(47,93,217,.18);border-radius:20px;padding:3px 10px;font-size:14.5px;color:#0F1222;">${esc(n)}</span>`).join('')}
         </div>
       </div>`
     : '';
@@ -193,27 +193,27 @@ export function renderInvite() {
   const inviteForm = ui.inviteFriendSent
     ? `<div style="background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.28);border-radius:8px;padding:14px 16px;display:flex;align-items:center;gap:10px;margin-top:16px;">
         ${iconSvg('check', 16)}
-        <span style="font-size:13px;color:#166534;font-weight:600;">Uitnodiging verstuurd!</span>
+        <span style="font-size:15px;color:#166534;font-weight:600;">Uitnodiging verstuurd!</span>
       </div>`
     : `<form id="invite-friend-form" novalidate style="margin-top:16px;">
-        <div style="font-size:12px;font-weight:600;color:#0F1222;margin-bottom:8px;">Vriend uitnodigen via e-mail</div>
+        <div style="font-size:14.5px;font-weight:600;color:#0F1222;margin-bottom:8px;">Vriend uitnodigen via e-mail</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <input id="invite-friend-email" type="email" placeholder="E-mailadres van je vriend" autocomplete="off"
             value="${esc(ui.inviteFriendEmail || '')}"
-            style="flex:1;min-width:180px;height:36px;padding:0 12px;border:1px solid rgba(47,93,217,.22);border-radius:6px;font-size:13px;color:#0F1222;outline:none;">
+            style="flex:1;min-width:180px;height:36px;padding:0 12px;border:1px solid rgba(47,93,217,.22);border-radius:6px;font-size:15px;color:#0F1222;outline:none;">
           <button type="submit" class="btn btn-primary btn-sm"
-            style="font-size:12px;padding:0 16px;height:36px;flex-shrink:0;"
+            style="font-size:14.5px;padding:0 16px;height:36px;flex-shrink:0;"
             ${ui.inviteFriendSubmitting ? 'disabled' : ''}>
             ${ui.inviteFriendSubmitting ? 'Bezig...' : 'Uitnodigen'}
           </button>
         </div>
-        ${ui.inviteFriendError ? `<p style="font-size:12px;color:#E53E3E;margin:6px 0 0;">${esc(ui.inviteFriendError)}</p>` : ''}
+        ${ui.inviteFriendError ? `<p style="font-size:14.5px;color:#E53E3E;margin:6px 0 0;">${esc(ui.inviteFriendError)}</p>` : ''}
       </form>`;
 
   if (!refCode || plan === 'basis') {
     return `
       ${pageHeader({ kicker: 'Vrienden uitnodigen', title: 'Vrienden uitnodigen.' })}
-      <div style="background:#fff;border:1px solid rgba(47,93,217,.18);border-radius:8px;padding:24px 28px;max-width:520px;color:#555;font-size:14px;">
+      <div style="background:#fff;border:1px solid rgba(47,93,217,.18);border-radius:8px;padding:24px 28px;max-width:520px;color:#555;font-size:15px;">
         Vrienden uitnodigen is beschikbaar zodra je een actief abonnement hebt.
       </div>`;
   }
@@ -221,13 +221,13 @@ export function renderInvite() {
   return `
     ${pageHeader({ kicker: 'Vrienden uitnodigen', title: 'Vrienden uitnodigen.' })}
     <div style="background:#fff;border:1px solid rgba(47,93,217,.22);border-radius:8px;padding:22px 28px;max-width:520px;margin-bottom:20px;">
-      <p style="font-size:13px;color:#4A5568;margin:0 0 14px;">Nodig iemand uit via e-mail, hun referral-code is al ingevuld. Je krijgt 5% korting zodra één vriend een abonnement neemt, en 5% extra bij elke 5 vrienden.</p>
+      <p style="font-size:15px;color:#4A5568;margin:0 0 14px;">Nodig iemand uit via e-mail, hun referral-code is al ingevuld. Je krijgt 5% korting zodra één vriend een abonnement neemt, en 5% extra bij elke 5 vrienden.</p>
       <div style="background:rgba(47,93,217,.04);border:1px solid rgba(47,93,217,.14);border-radius:6px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px;flex-wrap:wrap;">
-        <span style="font-size:12px;font-family:monospace;color:#0F1222;word-break:break-all;">${esc(refLink)}</span>
-        <button class="btn btn-secondary btn-sm" data-action="copy-ref-link" data-link="${esc(refLink)}" style="font-size:11px;padding:3px 10px;flex-shrink:0;">Kopiëren</button>
+        <span style="font-size:14.5px;font-family:monospace;color:#0F1222;word-break:break-all;">${esc(refLink)}</span>
+        <button class="btn btn-secondary btn-sm" data-action="copy-ref-link" data-link="${esc(refLink)}" style="font-size:14.5px;padding:3px 10px;flex-shrink:0;">Kopiëren</button>
       </div>
       ${inviteForm}
-      <a href="#" data-nav="faq" style="font-size:12px;color:#2F5DD9;text-decoration:none;font-weight:600;display:inline-block;margin-top:12px;">Meer informatie →</a>
+      <a href="#" data-nav="faq" style="font-size:14.5px;color:#2F5DD9;text-decoration:none;font-weight:600;display:inline-block;margin-top:12px;">Meer informatie →</a>
       ${referralNamesHtml}
     </div>`;
 }

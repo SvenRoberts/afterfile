@@ -1,13 +1,13 @@
 // Voor naasten (melden en openen) en voor beheer (controleren en vrijgeven).
 import * as cr from './crypto.js';
-import { app, callFunction, esc, flashToast, formatDate, pageHeader, renderSiteFooter, state, supabase, toNlDate, ui } from './core.js';
+import { app, callFunction, codeField, esc, flashToast, formatDate, pageHeader, renderSiteFooter, state, supabase, toNlDate, ui } from './core.js';
 import { publicNav } from './public.js';
 import { overviewHtml } from './content.js';
 import { renderBusiness, renderFigures } from './admin.js';
 
 const wrap = (body) => `<div class="af-noprint">${publicNav()}</div><main class="page"><div class="container af-public">${body}</div></main><div class="af-noprint">${renderSiteFooter()}</div>`;
 const err = (r) => (r.error ? `<p class="field-error" role="alert">${esc(r.error)}</p>` : '');
-const REASONS = { rate: 'Er zijn te veel pogingen gedaan. Probeer het over een uur opnieuw.', token: 'Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.', file: 'Kies een PDF, JPG of PNG van maximaal 5 MB.',
+const REASONS = { rate: 'Er zijn te veel pogingen gedaan. Probeer het over een uur opnieuw.', token: 'Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.', file: 'Kies een foto of een PDF van de akte, van maximaal 5 MB.',
   exists: 'Er loopt al een melding voor deze persoon. Je hoeft niets meer te doen.', network: 'Geen verbinding. Controleer je internet en probeer het opnieuw.' };
 const reason = (res) => REASONS[res.data?.error] || 'Er ging iets mis. Probeer het later opnieuw of mail info@afterfile.nl.';
 
@@ -21,8 +21,8 @@ export function renderReport() {
     ${r.people.length ? `<div class="af-card"><form data-form="report-submit" novalidate>
       <div class="field"><label for="r-who">Wie is er overleden?</label><select id="r-who" name="contact_id">${r.people.length > 1 ? '<option value="">Kies een naam</option>' : ''}${r.people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>
       <div class="field"><label for="r-name">Jouw volledige naam</label><input id="r-name" name="name" maxlength="120" value="${esc(r.reporter)}" autocomplete="name"></div>
-      <div class="field"><label for="r-file">Akte van overlijden</label><input id="r-file" name="certificate" type="file" accept=".pdf,.jpg,.jpeg,.png">
-        <div class="field-hint">PDF, JPG of PNG, maximaal 5 MB. We verwijderen de akte 30 dagen na de beslissing. Stuur geen kopie van een paspoort mee.</div></div>
+      <div class="field"><label for="r-file">Akte van overlijden</label><input id="r-file" name="certificate" type="file" accept="image/*,application/pdf">
+        <div class="field-hint">Maak met je telefoon een foto van de akte, of kies een bestand. We verwijderen de akte 30 dagen na de beslissing. Stuur geen paspoort mee.</div></div>
       <div class="field"><label for="r-msg">Toelichting <span class="af-opt">(optioneel)</span></label><textarea id="r-msg" name="message" rows="3" maxlength="2000"></textarea></div>
       ${err(r)}<button class="btn btn-primary" ${r.busy ? 'disabled' : ''}>${r.busy ? 'Bezig met versturen…' : 'Melding versturen'}</button></form></div>` : '<div class="af-card"><p>Dit e-mailadres is niet meer als contact aangewezen. Mail info@afterfile.nl als je vragen hebt.</p></div>'}`);
   if (r.token && !r.error) return wrap('<p>Even laden…</p>');
@@ -45,9 +45,7 @@ export function renderOpen() {
   if (o.items) return wrap(`<div class="af-noprint">${pageHeader({ kicker: 'Voor naasten', title: `De gegevens van ${esc(o.name)}.`, sub: 'Bewaar of print wat je nodig hebt. De link werkt 90 dagen.' })}
     <p><button class="btn btn-primary" data-act="print">Printen of als PDF bewaren</button></p></div><div class="af-card">${overviewHtml(o.items) || '<p>Er zijn geen gegevens vastgelegd.</p>'}</div>`);
   if (o.sealed) return wrap(`${pageHeader({ kicker: 'Voor naasten', title: `De gegevens van ${esc(o.name)}.` })}<div class="af-card af-narrow">${o.sealed.keyring ? `
-    <form data-form="open-code" novalidate><div class="field"><label for="o-code">Code van je codekaart</label>
-      <input id="o-code" name="code" class="af-code-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
-      <div class="field-hint">De code blijft op dit apparaat. AfterFile vraagt er nooit om.</div></div>${err(o)}<button class="btn btn-primary">Openen</button></form>
+    <form data-form="open-code" novalidate>${codeField('o-code', 'De code op je codekaart', [o.sealed.keyring, ...(o.sealed.cards ?? [])].every((x) => cr.hasDigitCode(x.wrapped_key)))}${err(o)}<button class="btn btn-primary" ${o.busy ? 'disabled' : ''}>${o.busy ? 'Even geduld…' : 'Openen'}</button></form>
       <p class="af-note">Kaart kwijt? Met de kaart van een ander vertrouwd contact lukt het ook, of met de eigen codekaart van ${esc(o.name)}. Kijk bij persoonlijke papieren, in een kluis of vraag het de notaris. Kreeg je de code per mail? Zoek dan op "codekaart". Wij bewaren de code niet.</p>` : '<p>Er zijn geen gegevens vastgelegd.</p>'}</div>`);
   return wrap(`<div class="af-card">${o.error ? `${err(o)}<p>Mail info@afterfile.nl voor een nieuwe link.</p>` : '<p>Even laden…</p>'}</div>`);
 }
@@ -111,6 +109,17 @@ export function renderAdmin() {
     <p class="af-note">Beheer ziet alleen aantallen, nooit wat er in accounts, wensen, instructies of brieven staat.</p>`;
 }
 
+// Een foto van een telefoon is vaak te groot of een onbekend soort. We maken er vooraf een gewone, kleinere foto van.
+async function smaller(file) {
+  if (!file?.size || !/^image\//.test(file.type) || (file.size < 2e6 && /\.(jpe?g|png)$/i.test(file.name))) return file;
+  try {
+    const img = await createImageBitmap(file), k = Math.min(1, 2400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+    return blob ? new File([blob], 'akte.jpg', { type: 'image/jpeg' }) : file;
+  } catch { return file; }
+}
+
 export const actions = {
   'adm-cert': async (el) => {
     const { data, error } = await supabase.storage.from('certificates').createSignedUrl(el.dataset.path, 60);
@@ -142,10 +151,11 @@ export const forms = {
     ui.report = res.ok ? { sent: email } : { error: reason(res) }; app.render();
   },
   'report-submit': async (form) => {
-    const r = ui.report, fd = new FormData(form), f = fd.get('certificate'); const btn = form.querySelector('button');
+    const r = ui.report, fd = new FormData(form); let f = fd.get('certificate'); const btn = form.querySelector('button');
     const show = (m) => { form.querySelector('.field-error')?.remove(); btn.insertAdjacentHTML('beforebegin', `<p class="field-error" role="alert">${esc(m)}</p>`); btn.disabled = false; btn.textContent = 'Melding versturen'; };
     if (!fd.get('contact_id')) return show('Kies wie er is overleden.');
     if (!fd.get('name').trim()) return show('Vul je naam in.');
+    f = await smaller(f); if (f?.size) fd.set('certificate', f);
     if (!f?.size || f.size > 5 * 1024 * 1024 || !/\.(pdf|jpe?g|png)$/i.test(f.name)) return show(REASONS.file);
     btn.disabled = true; btn.textContent = 'Bezig met versturen…'; fd.set('token', r.token);
     const res = await callFunction('report', fd); // het formulier blijft staan als het misgaat
@@ -153,9 +163,10 @@ export const forms = {
     ui.report = { done: res.data.earliest }; app.render();
   },
   'open-code': async (form) => {
-    const o = ui.report, s = o.sealed; o.error = null;
+    const o = ui.report, s = o.sealed, code = form.code.value, button = form.querySelector('button'); o.error = null;
+    button.disabled = true; button.textContent = 'Even geduld…'; // de code controleren duurt op een oudere telefoon een paar tellen
     try {
-      const key = await cr.openWithAnyCode(form.code.value, s.account_id, s.cards, s.keyring);
+      const key = await cr.openWithAnyCode(code, s.account_id, s.cards, s.keyring);
       o.items = await Promise.all(s.items.map(async (i) => { try { return { ...i, data: await cr.decryptItem(key, s.account_id, i) }; } catch { return { ...i, data: null }; } }));
     } catch (e) { o.error = e instanceof cr.CodeError ? e.message : 'Openen is niet gelukt.'; }
     app.render();

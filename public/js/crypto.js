@@ -2,12 +2,16 @@
 //
 // - Alle inhoud wordt in de browser versleuteld (AES-256-GCM) met een willekeurige inhoudssleutel.
 // - De inhoudssleutel is ingepakt met een sleutel die uit de persoonlijke code wordt afgeleid.
-// - De code (130 willekeurige bits) verlaat de browser nooit en wordt nergens opgeslagen.
+// - De code (20 cijfers) verlaat de browser nooit en wordt nergens opgeslagen.
 //   Zonder code is de inhoud niet te herstellen, ook niet door AfterFile.
+// - Cijfers zijn makkelijk over te nemen, maar bevatten minder toeval dan letters. Daarom is elke gok bewust traag (PBKDF2).
+// - Codes van vóór 30 december 2026 hebben 28 letters en cijfers. Die blijven gewoon werken.
 
-const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: geen I, L, O en U
-const RANDOM_CHARS = 26;
-const CHECK_CHARS = 2;
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // oude codes: Crockford base32, geen I, L, O en U
+const OLD_CHARS = 26, OLD_LENGTH = 28;
+const DIGITS = 18;
+export const CODE_LENGTH = 20; // 18 willekeurige cijfers en 2 controlecijfers
+const ROUNDS = 600000; // hoort bij merk 'p2'. Andere waarde? Dan ook een nieuw merk.
 const PAD_BLOCK = 256;
 const te = new TextEncoder();
 const td = new TextDecoder();
@@ -23,37 +27,44 @@ export function fromB64(b64) { return Uint8Array.from(atob(b64), (c) => c.charCo
 
 async function checksum(chars) {
   const h = new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode('afterfile-code|' + chars)));
-  return ALPHABET[h[0] & 31] + ALPHABET[h[1] & 31];
+  return chars.length === DIGITS ? String((h[0] * 256 + h[1]) % 100).padStart(2, '0') : ALPHABET[h[0] & 31] + ALPHABET[h[1] & 31];
 }
 
-export function formatCode(chars) { return chars.match(/.{1,4}/g).join('-'); }
+export function formatCode(chars) { return chars.match(/.{1,4}/g).join(' '); }
 
 export async function generateCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(RANDOM_CHARS));
-  const chars = Array.from(bytes, (b) => ALPHABET[b & 31]).join(''); // 256 is deelbaar door 32: geen afwijking
-  return formatCode(chars + await checksum(chars));
+  let digits = '';
+  while (digits.length < DIGITS) for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 250 && digits.length < DIGITS) digits += b % 10; // onder 250: elk cijfer even waarschijnlijk
+  return formatCode(digits + await checksum(digits));
 }
 
-// Accepteert kleine letters, spaties, streepjes en de gebruikelijke leesfouten (O=0, I/L=1).
+// Accepteert spaties, streepjes, punten en kleine letters, en de gebruikelijke leesfouten (O=0, I/L=1).
 export async function normalizeCode(input) {
-  const s = String(input || '').toUpperCase().replace(/[\s\-–—_.]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
-  if (s.length !== RANDOM_CHARS + CHECK_CHARS) {
-    throw new CodeError(`De code heeft ${RANDOM_CHARS + CHECK_CHARS} tekens. Je hebt er ${s.length} ingevuld.`);
-  }
+  const raw = String(input || '').toUpperCase().replace(/[^0-9A-Z]/g, ''), s = raw.replace(/O/g, '0').replace(/[IL]/g, '1');
+  const old = s.length === OLD_LENGTH || /[A-Z]/.test(s), size = old ? OLD_LENGTH : CODE_LENGTH;
+  if (s.length !== size) throw new CodeError(old ? `Een code met letters heeft ${size} tekens. Je hebt er ${s.length} ingevuld.` : `De code heeft ${size} cijfers. Je hebt er ${s.length} ingevuld.`);
   if ([...s].some((c) => !ALPHABET.includes(c))) throw new CodeError('De code bevat een teken dat niet kan voorkomen.');
-  const body = s.slice(0, RANDOM_CHARS);
-  if (await checksum(body) !== s.slice(RANDOM_CHARS)) throw new CodeError('Er zit een typefout in de code. Controleer hem teken voor teken.');
+  const body = s.slice(0, old ? OLD_CHARS : DIGITS);
+  if (await checksum(body) !== s.slice(body.length)) throw new CodeError('Er zit een typefout in de code. Vergelijk hem blokje voor blokje met je kaart.');
   return s;
 }
 
+// Een slot is 'merk.zout.inhoud' (oude code) of 'merk.p2.zout.inhoud' (code van 20 cijfers).
+const lockParts = (wrapped) => { const p = String(wrapped).split('.'); return { brand: p[0], slow: p[1] === 'p2', head: p.slice(1, -1).join('.'), salt: p.at(-2), sealed: p.at(-1) }; };
+export const hasDigitCode = (wrapped) => lockParts(wrapped).slow;
+async function codeMaterial(code, salt, slow, use) {
+  let bytes = te.encode(await normalizeCode(code));
+  if (slow) bytes = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ROUNDS }, await crypto.subtle.importKey('raw', bytes, 'PBKDF2', false, ['deriveBits']), 256);
+  return crypto.subtle.importKey('raw', bytes, 'HKDF', false, [use]);
+}
+
 // Deze sleutel uit de code van een contact is een ander slot dan dat van de persoonlijke code.
-async function cardKek(code, salt) {
-  const material = await crypto.subtle.importKey('raw', te.encode(await normalizeCode(code)), 'HKDF', false, ['deriveBits']);
+async function cardKek(code, salt, slow) {
+  const material = await codeMaterial(code, salt, slow, 'deriveBits');
   return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: te.encode('afterfile/v2/card') }, material, 256));
 }
-async function keyFromCode(code, salt) {
-  const material = await crypto.subtle.importKey('raw', te.encode(await normalizeCode(code)), 'HKDF', false, ['deriveKey']);
-  // HKDF volstaat: de code is willekeurig en 130 bits sterk, dus niet te raden zoals een zelfgekozen wachtwoord.
+async function keyFromCode(code, salt, slow) {
+  const material = await codeMaterial(code, salt, slow, 'deriveKey');
   return crypto.subtle.deriveKey(
     { name: 'HKDF', hash: 'SHA-256', salt, info: te.encode('afterfile/v2/wrap') },
     material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -78,27 +89,27 @@ const importContentKey = (raw, own = false) => crypto.subtle.importKey('raw', ra
 
 // ---- codekaarten van contacten: hetzelfde slot op de inhoud, maar met een eigen code per contact ----
 const cardAad = (what, accountId, contactId, version) => te.encode(`af2|${what}|${accountId}|${contactId}|${version}`);
-async function sealCard(raw, contentKey, kek, salt, accountId, contactId, version) {
-  return { contact_id: contactId, wrapped_key: `af2c.${salt}.${toB64(await seal(await importContentKey(kek), raw, cardAad('card', accountId, contactId, version)))}`,
+async function sealCard(raw, contentKey, kek, head, accountId, contactId, version) {
+  return { contact_id: contactId, wrapped_key: `af2c.${head}.${toB64(await seal(await importContentKey(kek), raw, cardAad('card', accountId, contactId, version)))}`,
     sealed_kek: toB64(await seal(contentKey, kek, cardAad('kek', accountId, contactId, version))) };
 }
 // Kan zodra de gegevens open staan. Op apparaten van vóór de codekaarten is de onthouden sleutel nog niet in te pakken (canMakeCard).
 export const canMakeCard = (key) => !!key?.extractable;
 export async function createCard(key, cardCode, accountId, contactId, version) {
   const raw = new Uint8Array(await crypto.subtle.exportKey('raw', key)), salt = crypto.getRandomValues(new Uint8Array(16));
-  const kek = await cardKek(cardCode, salt);
-  const card = await sealCard(raw, key, kek, toB64(salt), accountId, contactId, version);
+  const kek = await cardKek(cardCode, salt, true);
+  const card = await sealCard(raw, key, kek, `p2.${toB64(salt)}`, accountId, contactId, version);
   raw.fill(0); kek.fill(0);
   return card;
 }
 // Opent met de kaart van een contact. Past geen kaart, dan proberen we de persoonlijke code zelf.
 export async function openWithAnyCode(code, accountId, cards, keyring) {
-  await normalizeCode(code);
+  const digits = (await normalizeCode(code)).length === CODE_LENGTH;
   for (const c of cards ?? []) {
-    const [v, salt, sealed] = String(c.wrapped_key).split('.');
-    if (v !== 'af2c') continue;
+    const { brand, slow, salt, sealed } = lockParts(c.wrapped_key);
+    if (brand !== 'af2c' || slow !== digits) continue;
     let raw;
-    try { raw = await unseal(await importContentKey(await cardKek(code, fromB64(salt))), fromB64(sealed), cardAad('card', accountId, c.contact_id, c.key_version)); } catch { continue; }
+    try { raw = await unseal(await importContentKey(await cardKek(code, fromB64(salt), slow)), fromB64(sealed), cardAad('card', accountId, c.contact_id, c.key_version)); } catch { continue; }
     const key = await importContentKey(raw);
     raw.fill(0);
     return key;
@@ -112,22 +123,22 @@ export async function openWithAnyCode(code, accountId, cards, keyring) {
 export async function createKeyring(code, accountId, version, old = { cards: [] }) {
   const raw = crypto.getRandomValues(new Uint8Array(32));
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const sealed = await seal(await keyFromCode(code, salt), raw, wrapAad(accountId, version));
+  const sealed = await seal(await keyFromCode(code, salt, true), raw, wrapAad(accountId, version));
   const key = await importContentKey(raw, true);
   const cards = [];
   for (const c of old.cards) {
     const kek = await unseal(old.key, fromB64(c.sealed_kek), cardAad('kek', accountId, c.contact_id, c.key_version));
-    cards.push(await sealCard(raw, key, kek, c.wrapped_key.split('.')[1], accountId, c.contact_id, version));
+    cards.push(await sealCard(raw, key, kek, lockParts(c.wrapped_key).head, accountId, c.contact_id, version));
     kek.fill(0);
   }
   raw.fill(0);
-  return { key, wrapped: `af2.${toB64(salt)}.${toB64(sealed)}`, cards };
+  return { key, wrapped: `af2.p2.${toB64(salt)}.${toB64(sealed)}`, cards };
 }
 
 async function openRaw(code, accountId, keyring) {
-  const [v, salt, sealed] = String(keyring.wrapped_key).split('.');
-  if (v !== 'af2') throw new Error('Onbekende versleutelingsversie.');
-  const wrapKey = await keyFromCode(code, fromB64(salt));
+  const { brand, slow, salt, sealed } = lockParts(keyring.wrapped_key);
+  if (brand !== 'af2') throw new Error('Onbekende versleutelingsversie.');
+  const wrapKey = await keyFromCode(code, fromB64(salt), slow);
   try { return await unseal(wrapKey, fromB64(sealed), wrapAad(accountId, keyring.version)); }
   catch { throw new CodeError('Deze code hoort niet bij dit account, of is vervangen door een nieuwe.'); }
 }

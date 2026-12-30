@@ -82,7 +82,7 @@ export function renderLogin() {
       <div class="container" style="max-width:440px;margin:80px auto;">
         <div style="background:#fff;border:1px solid rgba(47,93,217,.18);border-radius:12px;padding:36px 32px;">
           <div style="font-size:22px;font-weight:700;color:#0f172a;margin-bottom:4px;">Inloggen</div>
-          <p style="color:#555;margin:0 0 24px;font-size:15px;">${ui.loginEmailSent ? '' : 'Alleen voor wie al een abonnement heeft. Je krijgt een inloglink per e-mail, zonder wachtwoord.'}</p>
+          <p style="color:#555;margin:0 0 24px;font-size:15px;">${ui.loginEmailSent ? '' : 'Alleen voor wie al een abonnement heeft. Je hebt geen wachtwoord nodig. Je krijgt een e-mail met een knop om in te loggen.'}</p>
           ${ui.loginEmailSent
             ? `<div class="login-sent" role="status">
                 <h3>Kijk in je e-mail</h3>
@@ -93,14 +93,14 @@ export function renderLogin() {
               </div>`
             : `<form id="login-form" novalidate>
                 <div class="field${ui.loginEmailError ? ' invalid' : ''}">
-                  <input id="login-email" name="email" type="email" placeholder="E-mailadres" autocomplete="email" autofocus required>
+                  <label for="login-email">Je e-mailadres</label><input id="login-email" name="email" type="email" autocomplete="email" autofocus required>
                 </div>
                 ${ui.loginEmailError ? `<p class="field-error">${esc(ui.loginEmailError)}</p>` : ''}
                 <button type="submit" class="btn btn-primary btn-block" style="margin-top:16px;"${ui.loginSubmitting ? ' disabled' : ''}>${ui.loginSubmitting ? 'Even geduld...' : 'Stuur inloglink'}</button>
               </form>`
           }
         </div>
-        <p style="text-align:center;margin-top:20px;font-size:13px;color:#888;">${ui.loginEmailSent ? '' : 'Nog geen abonnement? <a href="#" data-nav="signup" style="color:#2F5DD9;font-weight:600;">Abonneer je hier</a>'}</p>
+        <p style="text-align:center;margin-top:20px;font-size:15px;color:#5B6275;">${ui.loginEmailSent ? '' : 'Nog geen abonnement? <a href="#" data-nav="signup" style="color:#2F5DD9;font-weight:600;">Abonneer je hier</a>'}</p>
       </div>
     </main>
     ${renderSiteFooter()}
@@ -118,8 +118,8 @@ export function renderCheckoutSuccess() {
       <div class="container" style="max-width:520px;margin:80px auto;text-align:center;">
         <div style="font-size:48px;margin-bottom:16px;">${iconSvg('check', 48)}</div>
         <h2 style="margin:0 0 12px;">Betaling gelukt!</h2>
-        <p style="color:#555;margin:0 0 24px;">Je ontvangt binnen een minuut een e-mail met een inloglink. Klik op die link om je AfterFile-account te openen, er is geen wachtwoord nodig.</p>
-        <p style="color:#888;font-size:14px;">Geen e-mail ontvangen? Check je spammap, of neem contact op via <a href="mailto:info@afterfile.nl">info@afterfile.nl</a>.</p>
+        <p style="color:#555;margin:0 0 24px;">Je krijgt binnen een minuut een e-mail. Open die mail en druk op de knop. Dan ben je ingelogd, zonder wachtwoord.</p>
+        <p style="color:#5B6275;font-size:15px;">Geen e-mail ontvangen? Kijk ook bij ongewenste e-mail (spam), of neem contact op via <a href="mailto:info@afterfile.nl">info@afterfile.nl</a>.</p>
       </div>
     </main>
   `;
@@ -183,28 +183,26 @@ export function renderSignup() {
           <div class="checkout-main">
             <form id="signup-form" novalidate>
               <div class="checkout-step">
-                <h2 class="checkout-step-title">1. Je e-mailadres <span class="info-dot" title="Je e-mailadres wordt gebruikt om in te loggen en voor herinneringen.">${iconSvg('info', 17)}</span></h2>
-                <div class="field ${emailError ? 'invalid' : ''}">
-                  <input id="su-email" name="email" type="email" placeholder="E-mailadres" autocomplete="email" autofocus value="${esc(ui.signupDraftEmail)}">
-                </div>
-                ${emailError ? `<p class="field-error">${esc(emailError)}</p>` : ''}
+                <h2 class="checkout-step-title">1. Wie ben je?</h2>
+                <div class="field"><label for="su-name">Je naam</label>
+                  <input id="su-name" name="name" type="text" autocomplete="name" value="${esc(ui.signupDraftName)}"></div>
+                <div class="field ${emailError ? 'invalid' : ''}"><label for="su-email">Je e-mailadres</label>
+                  <input id="su-email" name="email" type="email" autocomplete="email" value="${esc(ui.signupDraftEmail)}">
+                  <div class="field-hint">Hierop krijg je de knop om in te loggen. Kijk goed of het klopt.</div></div>
+                <details class="af-more" ${ui.signupDraftRef || pendingRef ? 'open' : ''}><summary>Heb je een uitnodigingscode?${iconSvg('chevron-down', 18)}</summary>
+                  <div class="field"><label for="su-ref">Uitnodigingscode</label><input id="su-ref" name="ref" type="text" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase" value="${esc(ui.signupDraftRef || pendingRef || '')}"></div></details>
               </div>
-              <div class="field" style="margin-top:10px"><label for="su-ref" style="font-size:13px;color:#888;">Referral-code <span style="font-weight:400">(optioneel)</span></label><input id="su-ref" name="ref" type="text" placeholder="Code" autocomplete="off" style="text-transform:uppercase" value="${esc(ui.signupDraftRef || pendingRef || '')}"></div>
 
               <div class="section-divider checkout-divider"></div>
 
               <div class="checkout-step betaling open">
                 <div class="checkout-step-toggle" style="cursor:default;">
-                  <span class="checkout-step-title">2. Je abonnement</span>
+                  <span class="checkout-step-title">2. Hoe wil je betalen?</span>
                 </div>
                 <div class="checkout-betaling-body">
-                  <div class="field">
-                    <label for="su-name">Je naam</label>
-                    <input id="su-name" name="name" type="text" placeholder="Sven Bakker" autocomplete="name" value="${esc(ui.signupDraftName)}">
-                  </div>
                   ${plan.key !== 'basis' ? `
                   <div class="field">
-                    <label>Betaalperiode</label>
+                    <label>Per jaar of per maand</label>
                     <div class="billing-period-options">
                       <label class="billing-period-option ${ui.billingPeriod === 'year' ? 'selected' : ''}">
                         <input type="radio" name="billing-period" value="year" ${ui.billingPeriod === 'year' ? 'checked' : ''}>
@@ -224,13 +222,14 @@ export function renderSignup() {
                     </div>
                   </div>
                   ` : ''}
-                  <p class="payment-note" style="text-align:left; margin-top:0;">Je betaalt in het volgende scherm, met iDEAL of creditcard. Daarna krijg je een inloglink per e-mail. Je abonnement wordt automatisch verlengd tot je opzegt.</p>
+                  <p class="payment-note" style="text-align:left; margin-top:0;">Je betaalt in het volgende scherm, met iDEAL of creditcard. Daarna krijg je een e-mail met een knop om in te loggen. Je abonnement wordt automatisch verlengd tot je opzegt.</p>
                 </div>
               </div>
 
               ${legalNote('een abonnement af te sluiten')}
+              ${emailError ? `<p class="field-error" role="alert">${esc(emailError)}</p>` : ''}
               <div class="checkout-actions">
-                <button id="su-submit" type="submit" class="btn btn-primary btn-lg" disabled ${ui.signupSubmitting ? 'disabled' : ''}>${ui.signupSubmitting ? 'Bezig…' : 'Verder naar betalen'}</button>
+                <button id="su-submit" type="submit" class="btn btn-primary btn-lg" ${ui.signupSubmitting ? 'disabled' : ''}>${ui.signupSubmitting ? 'Bezig…' : 'Verder naar betalen'}</button>
               </div>
             </form>
           </div>
@@ -266,7 +265,7 @@ export function renderSignup() {
 
               <div class="summary-divider"></div>
 
-              <div style="background:rgba(47,93,217,.05);border:1px solid rgba(47,93,217,.14);border-radius:7px;padding:10px 13px;font-size:12px;color:#2F5DD9;line-height:1.5;">
+              <div class="summary-ref" style="background:rgba(47,93,217,.05);border:1px solid rgba(47,93,217,.14);border-radius:7px;padding:10px 13px;font-size:14.5px;color:#2F5DD9;line-height:1.5;">
                 ${iconSvg('check', 13)} <strong>Bespaar extra via referrals.</strong> Nodig een vriend uit met jouw uitnodigingscode en ontvang 5% korting, en 5% extra bij elke 5 vrienden.
               </div>
 
@@ -372,6 +371,7 @@ export function wirePublic() {
   const signupForm = document.getElementById('signup-form');
   if (signupForm) signupForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    saveSignupDraft(); // zo blijft staan wat je hebt ingevuld, ook na een foutmelding
     const fd = new FormData(signupForm);
     const email = (fd.get('email') || '').trim();
     const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -382,7 +382,8 @@ export function wirePublic() {
       if (el) el.focus();
       return;
     }
-    const name = (fd.get('name') || '').trim() || email.split('@')[0];
+    const name = (fd.get('name') || '').trim();
+    if (!name) { ui.signupEmailError = 'Vul je naam in.'; app.render(); document.getElementById('su-name')?.focus(); return; }
     ui.signupEmailError = null;
     ui.signupSubmitting = true;
     app.render();
@@ -403,24 +404,6 @@ export function wirePublic() {
       app.render();
     }
   });
-
-  // Activeer de betaalknop pas als e-mail, naam én betaalperiode zijn ingevuld
-  if (signupForm) {
-    function checkSignupReady() {
-      const emailEl = document.getElementById('su-email');
-      const nameEl  = document.getElementById('su-name');
-      const btn     = document.getElementById('su-submit');
-      if (!btn) return;
-      const emailOk   = emailEl && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((emailEl.value || '').trim());
-      const nameOk    = nameEl && (nameEl.value || '').trim().length > 0;
-      const billingOk = !!document.querySelector('[name="billing-period"]:checked');
-      btn.disabled = !(emailOk && nameOk && billingOk) || !!ui.signupSubmitting;
-    }
-    document.getElementById('su-email')?.addEventListener('input', checkSignupReady);
-    document.getElementById('su-name')?.addEventListener('input', checkSignupReady);
-    document.querySelectorAll('[name="billing-period"]').forEach(r => r.addEventListener('change', checkSignupReady));
-    checkSignupReady();
-  }
 
   function saveSignupDraft() {
     const emailEl = document.getElementById('su-email');

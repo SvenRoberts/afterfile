@@ -105,10 +105,26 @@ export function toNlDate(iso) {
   const [y, m, d] = iso.split('-');
   return (y && m && d) ? `${d}-${m}-${y}` : iso;
 }
-export function toIsoDate(nl) {
-  if (!nl) return '';
-  const [d, m, y] = nl.split('-');
-  return (d && m && y) ? `${y}-${m}-${d}` : nl;
+// Geboortedatum als drie keuzelijsten: niets te typen, dus ook geen streepjes nodig.
+const MONTHS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+export function dateField(iso = '') {
+  const [y, m, d] = String(iso).split('-'), now = new Date().getFullYear();
+  const pick = (id, name, label, auto, value, options) => `<select id="${id}" name="${name}" aria-label="${label}" autocomplete="${auto}"><option value="">${label}</option>${options.map(([v, t]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const two = (n) => String(n).padStart(2, '0');
+  return `<div class="af-date" role="group" aria-labelledby="birth-label">${pick('b-day', 'day', 'Dag', 'bday-day', d, Array.from({ length: 31 }, (_, i) => [two(i + 1), i + 1]))}${pick('b-month', 'month', 'Maand', 'bday-month', m, MONTHS.map((t, i) => [two(i + 1), t]))}${pick('b-year', 'year', 'Jaar', 'bday-year', y, Array.from({ length: now - 1904 }, (_, i) => [String(now - i), now - i]))}</div>`;
+}
+// Invulveld voor een code. Bij 20 cijfers opent de telefoon het cijfertoetsenbord en zetten we zelf de spaties.
+export function codeField(id, label, digits, hint = '') {
+  return `<div class="field"><label for="${id}">${label}</label>
+    <input id="${id}" name="code" class="af-code-input" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" ${digits ? 'inputmode="numeric" data-digits placeholder="0000 0000 0000 0000 0000"' : ''}>
+    <div class="field-hint" id="${id}-hint">${digits ? '20 cijfers. De spaties komen vanzelf.' : 'De letters en cijfers op je kaart. Hoofdletters en streepjes maken niet uit.'}${hint ? ` ${hint}` : ''}</div></div>`;
+}
+export function groupDigits(el) {
+  if (/[a-z]/i.test(el.value)) return; // een oude code met letters: niets aan veranderen
+  const digits = el.value.replace(/\D/g, ''), atEnd = el.selectionStart === el.value.length;
+  const before = el.value.slice(0, el.selectionStart).replace(/\D/g, '').length, next = digits.slice(0, 28).replace(/(.{4})(?=.)/g, '$1 ');
+  if (next !== el.value) { el.value = next; const at = atEnd ? next.length : before + Math.floor(Math.max(0, before - 1) / 4); el.setSelectionRange(at, at); }
+  const hint = document.getElementById(`${el.id}-hint`); if (hint) hint.textContent = digits.length === 20 ? 'Alle 20 cijfers zijn ingevuld.' : `${digits.length} van de 20 cijfers.`;
 }
 
 export function esc(str) {
