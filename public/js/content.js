@@ -440,7 +440,7 @@ const litCount = () => goals().filter((g) => g.done).length;
 export function renderDashboard() {
   const r = state.openReport, all = goals(), door = all.find((g) => g.key === 'code'), rooms = all.filter((g) => g !== door);
   const lit = all.filter((g) => g.done).length, next = all.find((g) => !g.done), basis = all.every((g) => g.done || g.extra);
-  const part = (g) => ({ label: g.window, lit: g.done, tag: 'a', attrs: `href="#" data-nav="${g.nav}" aria-label="${g.window}: ${g.done ? 'geregeld' : 'nog donker'}"` });
+  const part = (g) => ({ label: g.window, lit: g.done, nav: g.nav });
   const card = (icon, title, text, nav) => `<a href="#" class="af-tile" data-nav="${nav}">${iconSvg(icon, 20)}<strong>${title}</strong><span>${text}</span></a>`;
   const first = (state.personalInfo.fullName || state.account.name).split(' ')[0];
   const last = state.rows.map((i) => i.updated_at).filter(Boolean).sort().at(-1);
