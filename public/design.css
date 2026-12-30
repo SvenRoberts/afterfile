@@ -23,6 +23,18 @@ h1, h2, h3, .page-header h1 { font-family: var(--display); text-wrap: balance; }
 .house { display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto; overflow: visible; }
 .house text { font: 600 25px 'Inter', sans-serif; fill: #1B2A5E; text-anchor: middle; }
 .house a { cursor: pointer; outline: none; } .house a .frame, .house a .glass { transition: filter .15s; } .house a:hover .glass { filter: brightness(1.18); } .house a.lit:hover .glass { filter: brightness(1.05); } .house a:hover text { text-decoration: underline; } .house a:focus-visible .frame { stroke: #F2A93B; stroke-width: 7; }
+/* De hond slaapt en ademt. Eens in de veertien tellen kijkt hij even op en kwispelt hij. Wie beweging op zijn apparaat uitzet, ziet hem gewoon slapen. */
+.dog-open { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .dog-body { transform-origin: 82px 24px; animation: dog-breathe 3.5s ease-in-out infinite; } .dog-head { transform-origin: 44px -8px; animation: dog-look 14s ease-in-out infinite; } .dog-tail { transform-origin: 150px 0; animation: dog-wag 14s ease-in-out infinite; }
+  .dog-ear { transform-origin: 38px -46px; animation: dog-ear 14s ease-in-out infinite; } .dog-shut { animation: dog-shut 14s linear infinite; } .dog-open { animation: dog-open 14s linear infinite; }
+}
+@keyframes dog-breathe { 50% { transform: scaleY(1.035); } }
+@keyframes dog-look { 0%, 28%, 62%, 100% { transform: none; } 34%, 42% { transform: translate(-2px, -15px) rotate(7deg); } 46%, 55% { transform: translate(0, -14px) rotate(-3deg); } }
+@keyframes dog-wag { 0%, 36%, 57%, 100% { transform: none; } 38%, 42%, 46%, 50%, 54% { transform: rotate(15deg); } 40%, 44%, 48%, 52% { transform: rotate(-13deg); } }
+@keyframes dog-ear { 0%, 24%, 30%, 44%, 50%, 82%, 86%, 100% { transform: none; } 27%, 84% { transform: rotate(-12deg); } 47% { transform: rotate(9deg); } }
+@keyframes dog-shut { 0%, 31% { opacity: 1; } 32%, 44% { opacity: 0; } 44.5%, 45.5% { opacity: 1; } 46%, 57% { opacity: 0; } 58%, 100% { opacity: 1; } }
+@keyframes dog-open { 0%, 31% { opacity: 0; } 32%, 44% { opacity: 1; } 44.5%, 45.5% { opacity: 0; } 46%, 57% { opacity: 1; } 58%, 100% { opacity: 0; } }
 .ground { height: 6px; margin: 0 -34px; border-radius: 3px; background: #33447F; }
 
 /* Startpagina */
