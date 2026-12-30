@@ -21,8 +21,8 @@ h1, h2, h3, .page-header h1 { font-family: var(--display); text-wrap: balance; }
 
 /* Het huis */
 .house { display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto; overflow: visible; }
-.house text { font: 600 25px 'Inter', sans-serif; fill: #1B2A5E; text-anchor: middle; }
-.house a { cursor: pointer; outline: none; } .house a .frame, .house a .glass { transition: filter .15s; } .house a:hover .glass { filter: brightness(1.18); } .house a.lit:hover .glass { filter: brightness(1.05); } .house a:hover text { text-decoration: underline; } .house a:focus-visible .frame { stroke: #F2A93B; stroke-width: 7; }
+.house text { font: 600 25px var(--display); letter-spacing: -.01em; fill: #16224F; text-anchor: middle; } .house .tag { transition: fill .15s; } .house a:hover .tag { fill: #FFD98A; }
+.house a { cursor: pointer; outline: none; } .house a .frame, .house a .glass { transition: filter .15s; } .house a:hover .glass { filter: brightness(1.18); } .house a.lit:hover .glass { filter: brightness(1.05); } .house a:focus-visible .frame { stroke: #F2A93B; stroke-width: 7; }
 .woman { pointer-events: none; }
 /* De hond slaapt en ademt. Eens in de veertien tellen kijkt hij even op en kwispelt hij. Wie beweging op zijn apparaat uitzet, ziet hem gewoon slapen. */
 .dog-open { opacity: 0; }

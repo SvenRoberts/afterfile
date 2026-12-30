@@ -9,15 +9,16 @@ const WARM = 0.7; // niet helemaal tot daglicht: zo blijft de witte tekst ernaas
 export function renderHouse(windows, door) {
   const all = [...windows, door], day = (all.filter((w) => w.lit).length / all.length) * WARM;
   const c = (dusk, light) => { const a = rgb(dusk), b = rgb(light); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * day)).join(',')})`; };
-  const wall = c('#B9C3F0', '#F4E9DC'), frame = c('#D3DAF8', '#E3D6C9'), sill = c('#E4E9FC', '#FBF3E9'), glass = c('#2B4499', '#6F83B8'), roof = c('#213A8A', '#2B4283'), leaf = c('#3B5F86', '#4C756F'), leaf2 = c('#4A7194', '#5B857B'), wood = c('#4A3E57', '#5E4A48');
+  const wall = c('#B9C3F0', '#F4E9DC'), frame = c('#D3DAF8', '#E3D6C9'), glass = c('#2B4499', '#6F83B8'), roof = c('#213A8A', '#2B4283'), leaf = c('#3B5F86', '#4C756F'), leaf2 = c('#4A7194', '#5B857B'), wood = c('#4A3E57', '#5E4A48');
   const link = (w, cls, body) => `<a href="#" class="${cls} ${w.lit ? 'lit' : ''}" data-nav="${w.nav}" aria-label="${esc(w.label)}: ${w.lit ? 'geregeld' : 'nog niet geregeld'}">${body}</a>`;
   const win = (w, i) => {
     const x = 92 + (i % 3) * 163, y = 212 + Math.floor(i / 3) * 160, W = 130, H = 98;
     return link(w, 'win', `<rect x="${x - 14}" y="${y - 12}" width="${W + 28}" height="${H + 54}" fill="transparent"/>${w.lit ? `<ellipse cx="${x + W / 2}" cy="${y + H / 2}" rx="118" ry="96" fill="url(#h-glow)"/>` : ''}
       <rect class="frame" x="${x - 7}" y="${y - 7}" width="${W + 14}" height="${H + 14}" rx="9" fill="${frame}"/><rect class="glass" x="${x}" y="${y}" width="${W}" height="${H}" rx="4" fill="${w.lit ? '#FFD07A' : glass}"/>
       ${w.lit ? `<path d="M${x} ${y + 3}h25q0 54-25 80zM${x + W} ${y + 3}h-25q0 54 25 80z" fill="#FFFDF6" opacity=".8"/>` : `<path d="M${x + 14} ${y + H - 12}L${x + 60} ${y + 12}h22L${x + 36} ${y + H - 12}z" fill="#fff" opacity=".16"/>`}
-      <path d="M${x + W / 2} ${y}v${H}M${x} ${y + H * 0.42}h${W}" stroke="${w.lit ? '#FBF3E9' : frame}" stroke-width="6"/><rect x="${x - 11}" y="${y + H + 5}" width="${W + 22}" height="9" rx="2" fill="${sill}"/>
-      <text x="${x + W / 2}" y="${y + H + 38}">${esc(w.label)}</text>`);
+      <path d="M${x + W / 2} ${y}v${H}M${x} ${y + H * 0.42}h${W}" stroke="${w.lit ? '#FBF3E9' : frame}" stroke-width="6"/>
+      <rect x="${x - 10}" y="${y + H - 9}" width="${W + 20}" height="42" rx="13" fill="#1B2A5E" opacity=".16"/><rect class="tag" x="${x - 10}" y="${y + H - 13}" width="${W + 20}" height="42" rx="13" fill="#fff"/>
+      <text x="${x + W / 2}" y="${y + H + 16}">${esc(w.label)}</text>`);
   };
   const tree = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-9" y="-90" width="18" height="96" rx="6" fill="${wood}"/><g fill="${leaf}"><circle cy="-165" r="82"/><circle cx="-46" cy="-122" r="54"/><circle cx="48" cy="-118" r="56"/></g><g fill="${leaf2}"><circle cx="-22" cy="-186" r="40"/><circle cx="34" cy="-152" r="26"/></g></g>`;
   const flower = (x, k) => `<g transform="translate(${x} ${694 + (k % 2) * 6})"><path d="M0 0v-26" stroke="${leaf}" stroke-width="4"/>${[0, 72, 144, 216, 288].map((a) => `<circle cx="${(Math.cos(a / 57.3) * 8).toFixed(1)}" cy="${(-32 + Math.sin(a / 57.3) * 8).toFixed(1)}" r="6.5" fill="${[c('#B87F9C', '#D98F86'), c('#CBCDF2', '#EFE6EE'), c('#BFA58F', '#E8C48A')][k % 3]}"/>`).join('')}<circle cy="-32" r="5" fill="#FFD873"/></g>`;
