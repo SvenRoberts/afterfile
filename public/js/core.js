@@ -94,9 +94,7 @@ export function logoMark(size) {
     <path filter="url(#${sid})" d="M16 2.5L27 7.1V15.3C27 22.9 22 28.1 16 30.2C10 28.1 5 22.9 5 15.3V7.1L16 2.5Z" fill="url(#${gid})"></path>
     <path d="M9.2 10.6C11.2 9.3 13.5 8.6 16 8.6C18.5 8.6 20.8 9.3 22.8 10.6" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round"></path>
     <circle cx="16" cy="15.6" r="2.9" fill="none" stroke="#ffffff" stroke-width="2.2"></circle>
-    <rect x="14.7" y="18.5" width="2.6" height="6.8" fill="#ffffff"></rect>
-    <rect x="17.3" y="21.5" width="2.2" height="1.5" fill="#ffffff"></rect>
-    <rect x="17.3" y="23.9" width="2.8" height="1.5" fill="#ffffff"></rect>
+    <path d="M14.7 18.4H17.3V21.5H19.5V23H17.3V23.9H20.1V25.4H14.7Z" fill="#ffffff"></path>
   </svg>`;
 }
 
