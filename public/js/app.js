@@ -5,10 +5,11 @@ import { renderLanding, wireLanding } from './landing.js';
 import * as sub from './subscription.js';
 import * as content from './content.js';
 import * as release from './release.js';
+import { partnerActions, partnerForms, renderPartner, toCode, wirePartner } from './partners.js';
 
-const actions = { ...pub.actions, ...content.actions, ...release.actions };
-const forms = { ...pub.forms, ...content.forms, ...release.forms };
-const PUBLIC = { landing: renderLanding, login: pub.renderLogin, signup: pub.renderSignup, partner: pub.renderPartner, privacy: pub.renderPrivacy, melden: release.renderReport, openen: release.renderOpen, herroepen: pub.renderWithdraw, voorwaarden: pub.renderLegal, privacyverklaring: pub.renderLegal, contact: pub.renderContact };
+const actions = { ...pub.actions, ...content.actions, ...release.actions, ...partnerActions };
+const forms = { ...pub.forms, ...content.forms, ...release.forms, ...partnerForms };
+const PUBLIC = { landing: renderLanding, login: pub.renderLogin, signup: pub.renderSignup, partner: renderPartner, privacy: pub.renderPrivacy, melden: release.renderReport, openen: release.renderOpen, herroepen: pub.renderWithdraw, voorwaarden: pub.renderLegal, privacyverklaring: pub.renderLegal, contact: pub.renderContact };
 const PRIVATE = {
   dashboard: content.renderDashboard, gegevens: content.renderPersonalInfo, contacten: content.renderContacts, code: content.renderCodePage, overzicht: content.renderOverview,
   faq: pub.renderFaqPage, privacy: pub.renderPrivacy, subscription: sub.renderSubscription, invite: sub.renderInvite, admin: release.renderAdmin,
@@ -42,7 +43,7 @@ app.render = () => {
   else if (!state.loaded) html = shell(ui.loadError ? `${pageHeader({ kicker: 'Storing', title: 'Je gegevens laden niet.' })}<p>Controleer je internet. Er is niets verwijderd.</p><button class="btn btn-primary" data-action="retry">Opnieuw proberen</button>` : '<p>Even laden…</p>');
   else html = shell((PRIVATE[state.view] || PRIVATE.dashboard)());
   root.innerHTML = html;
-  pub.wirePublic(); wireLanding(); if (state.account) sub.wireSubscription();
+  pub.wirePublic(); wireLanding(); wirePartner(); if (state.account) sub.wireSubscription();
   content.touchIdle();
 };
 app.navigate = (view) => {
@@ -118,6 +119,8 @@ sessionStorage.removeItem('af_v_fragA');
 const query = new URLSearchParams(location.search), hash = new URLSearchParams(location.hash.slice(1));
 const view = hash.get('view'), token = hash.get('token');
 if (query.get('ref')) localStorage.setItem('af_ref', query.get('ref').toUpperCase().slice(0, 20));
+const partnerCode = toCode(query.get('partner')); // link van een partner, bijvoorbeeld ?partner=uitvaart-jansen
+if (partnerCode.length >= 3) localStorage.setItem('af_ref', partnerCode);
 if (query.get('checkout') === 'success' || query.get('payment') === 'success') ui.checkoutSuccess = true;
 if (query.get('checkout') === 'cancelled') flashToast('Betaling geannuleerd.');
 if (view && (PUBLIC[view] || PRIVATE[view])) state.view = view;

@@ -69,7 +69,7 @@ export function renderLanding() {
       <section class="lp-sec"><div class="lp-wrap lp-faq"><h2>Veelgestelde vragen</h2>
         <div>${FAQS.map((f) => `<details><summary>${esc(f.q)}${iconSvg('chevron-down', 18)}</summary><p>${esc(f.a)}</p></details>`).join('')}</div></div></section>
 
-      <section class="lp-sec lp-partner"><div class="lp-wrap"><div><h2>Notaris of advocaat?</h2><p>Word partner van AfterFile in uw regio. Maximaal één partner per beroepsgroep, gratis in de startfase.</p></div>
+      <section class="lp-sec lp-partner"><div class="lp-wrap"><div><h2>Helpt u mensen met later?</h2><p>Bijvoorbeeld als uitvaartondernemer, vereniging of adviseur. Word gratis partner en ontvang € 10 per nieuwe klant via uw eigen link.</p></div>
         <button class="btn btn-secondary" data-nav="partner">Meer voor partners</button></div></section>
     </main>
     ${renderSiteFooter()}`;

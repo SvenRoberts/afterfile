@@ -286,87 +286,6 @@ export function renderSignup() {
 // Vóór de lancering vervangt deze pagina de volledige betaalflow: alleen naam + e-mail,
 // geen plan- of betaalstap. De bestaande renderSignup()/checkout-code hierboven blijft
 
-const PARTNER_REGIO_OPTIES = [
-  "Amsterdam","Rotterdam","Den Haag","Utrecht Stad en Omgeving",
-  "Amersfoort en Heuvelrug","Gooi, Flevoland en Almere","Zaanstreek en Waterland",
-  "Kennemerland","Noord-Holland Noord","Leiden en Bollenstreek",
-  "Haaglanden","Rijnmond","Dordrecht en Drechtsteden","Zeeland",
-  "West-Brabant","Breda en Tilburg","'s-Hertogenbosch en Land van Cuijk",
-  "Eindhoven en De Kempen","Noord-Limburg en Peelland","Nijmegen en Rivierenland",
-  "Arnhem en Veluwe","Achterhoek","Stedendriehoek en Salland","Twente",
-  "Zwolle en Vechtdal","Drenthe","Groningen","Friesland",
-  "Midden-Limburg","Zuid-Limburg",
-];
-
-export function renderPartner() {
-  return `
-    <nav class="publicnav">
-      <div class="publicnav-inner">
-        <a href="#" class="brand" data-nav="landing"><span class="brand-mark">${logoMark(34)}</span> AfterFile</a>
-        <div class="publicnav-links">
-          <a href="#" data-nav="landing">Home</a>
-          <a href="#" class="nav-active" data-nav="partner">Voor partners</a>
-        </div>
-      </div>
-    </nav>
-    <main class="page">
-      <div class="container checkout-container">
-        <div class="checkout-grid">
-          <div class="checkout-main">
-            ${ui.partnerFormSent ? `
-              <div class="checkin-card status-ok">
-                <div class="checkin-card-top">
-                  <h3>Aanvraag ontvangen</h3>
-                  <span class="status-pill status-ok">Verstuurd</span>
-                </div>
-                <p>Bedankt voor uw interesse. We nemen binnen twee werkdagen contact met u op om de mogelijkheden voor uw regio te bespreken.</p>
-              </div>
-            ` : `
-              <div class="checkout-step">
-                <h2 class="checkout-step-title">Partner worden</h2>
-                <p style="color:var(--color-text-muted);margin-top:-4px;margin-bottom:20px;">Als notariskantoor of advocatenkantoor kunt u exclusief partner worden van AfterFile in uw regio.</p>
-              </div>
-              ${ui.partnerFormError ? `<p class="field-error" style="margin-bottom:12px;">${esc(ui.partnerFormError)}</p>` : ''}
-              <form id="partner-form" novalidate>
-                <div class="field">
-                  <label for="pf-kantoor">Naam kantoor</label>
-                  <input id="pf-kantoor" name="kantoor" type="text" placeholder="bijv. Notariskantoor Jansen" required>
-                </div>
-                <div class="field">
-                  <label for="pf-contactpersoon">Contactpersoon</label>
-                  <input id="pf-contactpersoon" name="contactpersoon" type="text" placeholder="Voor- en achternaam" required>
-                </div>
-                <div class="field">
-                  <label for="pf-email">E-mailadres</label>
-                  <input id="pf-email" name="email" type="email" placeholder="naam@kantoor.nl" required>
-                </div>
-                <div class="field">
-                  <label for="pf-type">Type kantoor</label>
-                  <select id="pf-type" name="type" required>
-                    <option value="" disabled selected>Kies type...</option>
-                    <option value="notaris">Notariskantoor</option>
-                    <option value="advocaat">Advocatenkantoor (erfrecht / familierecht)</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="pf-regio">Gewenste regio</label>
-                  <select id="pf-regio" name="regio" required>
-                    <option value="" disabled selected>Kies regio...</option>
-                    ${PARTNER_REGIO_OPTIES.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('')}
-                  </select>
-                </div>
-                <div class="checkout-actions">
-                  <button type="submit" class="btn btn-primary btn-lg">Meer informatie ontvangen</button>
-                </div>
-              </form>
-            `}
-          </div>
-        </div>
-      </div>
-    </main>
-  `;
-}
-
 export function wirePublic() {
   const signupForm = document.getElementById('signup-form');
   if (signupForm) signupForm.addEventListener('submit', async (e) => {
@@ -449,17 +368,4 @@ export function wirePublic() {
     ui.loginSubmitting = false;
     app.render();
   });
-
-
-  const partnerForm = document.getElementById('partner-form');
-  if (partnerForm) partnerForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const fd = new FormData(partnerForm);
-    if ([...partnerForm.elements].some((el) => el.required && !el.value.trim()) || !partnerForm.checkValidity()) { flashError('Vul alle velden in met een geldig e-mailadres.'); return; }
-    fd.set('form-name', 'partner-aanvraag');
-    const res = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fd).toString() }).catch(() => null);
-    if (!res || !res.ok) { flashError('Versturen is niet gelukt. Mail ons via info@afterfile.nl.'); return; }
-    ui.partnerFormSent = true; app.render();
-  });
 }
-function flashError(msg) { ui.partnerFormError = msg; app.render(); }

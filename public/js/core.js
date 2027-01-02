@@ -13,7 +13,7 @@ export const emptyData = () => ({ account: null, personalInfo: { fullName: '', b
 export const state = { view: 'landing', key: null, loaded: false, ...emptyData() };
 export const ui = {
   openFaqIndex: null, selectedPlanKey: 'compleet', billingPeriod: 'year', signupEmailError: null, signupSubmitting: false, signupDraftEmail: '', signupDraftName: '', signupDraftRef: '',
-  accountMenuOpen: false, checkoutRedirecting: false, checkoutSuccess: false, partnerFormSent: false, partnerFormError: null, cancelConfirming: false, billingPeriodSwitching: false,
+  accountMenuOpen: false, checkoutRedirecting: false, checkoutSuccess: false, partnerFormSent: false, cancelConfirming: false, billingPeriodSwitching: false,
   loginEmailSent: null, loginEmailError: null, loginSubmitting: false, inviteFriendEmail: '', inviteFriendSubmitting: false, inviteFriendSent: false, inviteFriendError: null,
   edit: null, error: null, busy: false, code: null, confirm: null, contactForm: null, card: null, report: {}, open: {}, admin: {}, migrate: null,
 };

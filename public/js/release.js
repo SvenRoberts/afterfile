@@ -4,6 +4,7 @@ import { app, callFunction, codeField, esc, flashToast, formatDate, pageHeader, 
 import { publicNav } from './public.js';
 import { overviewHtml } from './content.js';
 import { renderBusiness, renderFigures } from './admin.js';
+import { renderPartners } from './partners.js';
 
 const wrap = (body) => `<div class="af-noprint">${publicNav()}</div><main class="page"><div class="container af-public">${body}</div></main><div class="af-noprint">${renderSiteFooter()}</div>`;
 const err = (r) => (r.error ? `<p class="field-error" role="alert">${esc(r.error)}</p>` : '');
@@ -75,9 +76,9 @@ export async function loadAdmin() {
     }
     return app.render();
   }
-  const [rep, acc] = await Promise.all([supabase.rpc('admin_list_reports'), supabase.rpc('admin_overview')]);
+  const [rep, acc, par] = await Promise.all([supabase.rpc('admin_list_reports'), supabase.rpc('admin_overview'), supabase.rpc('admin_partners')]);
   const failed = rep.error || acc.error;
-  Object.assign(a, { loading: false, mfa: null, reports: rep.data ?? [], overview: acc.data, error: failed ? adminMsg(failed.message) : null });
+  Object.assign(a, { loading: false, mfa: null, reports: rep.data ?? [], overview: acc.data, partners: par.error ? null : par.data, error: failed ? adminMsg(failed.message) : null });
   app.render();
 }
 export function renderAdmin() {
@@ -105,6 +106,7 @@ export function renderAdmin() {
   };
   return `${head}${err(a)}${a.overview ? renderFigures(a.overview, a.reports) : ''}
     <h2 class="af-h2">Overlijdensmeldingen (${a.reports.length})</h2>${a.reports.map(card).join('') || '<div class="empty-state">Geen meldingen.</div>'}
+    ${renderPartners(a.partners)}
     ${a.overview ? renderBusiness(a.overview) : ''}
     <p class="af-note">Beheer ziet alleen aantallen, nooit wat er in accounts, wensen, instructies of brieven staat.</p>`;
 }
